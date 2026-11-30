@@ -48,7 +48,7 @@ All paths are relative (`./vendor/...`), so the app works under any subpath
 
 ```
 index.html            app shell (CSP meta tag, views)
-css/app.css           styles (dark/light via prefers-color-scheme)
+css/app.css           styles (light overview/export, dark editor studio)
 js/main.js            bootstrap, navigation, PWA install/update
 js/state.js           page list model + pub/sub (only global state)
 js/storage.js         IndexedDB persistence (blobs + metadata)

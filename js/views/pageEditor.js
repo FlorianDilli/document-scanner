@@ -483,11 +483,10 @@ function updatePageIndicator() {
   el.textContent = ctx.t('editorPageOf', { current: idx + 1, total: pages.length });
 }
 
-// Mobile filmstrip + desktop sidebar highlight. With fewer than two
-// pages the mobile strip hides itself.
+// Mobile filmstrip + desktop sidebar highlight.
 function refreshFilmstrip() {
   const strip = document.getElementById('page-filmstrip');
-  strip.classList.toggle('hidden', !currentPage || state.getPages().length < 2);
+  strip.classList.toggle('hidden', !currentPage);
   setSidebarCurrent(currentPage ? currentPage.id : null);
   renderPageList(strip, { currentId: currentPage ? currentPage.id : null, onSelect: gotoPage });
   updatePageIndicator();

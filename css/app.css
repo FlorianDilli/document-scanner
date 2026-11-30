@@ -5,10 +5,16 @@
    and surfaces while keeping every existing selector so the app logic
    (ids, classes, aria states) is untouched.
 
-   Typography: Inter where available, otherwise the system stack
-   (the CSP is `default-src 'self'`, Google Fonts would be blocked –
-   no CDN is loaded; the fallback matches the mock metrics).
+   Typography: self-hosted Inter, with a system fallback for offline use.
    ========================================================================== */
+
+@font-face {
+  font-family: Inter;
+  src: url('../vendor/fonts/Inter-Variable.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
 
 :root {
   color-scheme: light;
@@ -81,6 +87,7 @@
 }
 
 * { box-sizing: border-box; }
+button, input, select { font-family: inherit; }
 
 html, body {
   margin: 0;
@@ -143,6 +150,7 @@ body {
 .brand__title { font-size: 15px; font-weight: 650; letter-spacing: -0.015em; line-height: 1.2; white-space: nowrap; }
 .brand__subtitle { font-size: 12px; color: var(--text-muted); line-height: 1.2; white-space: nowrap; }
 .header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+body.export-open .header-actions { display: none; }
 
 /* ---------- app shell ---------- */
 
@@ -266,7 +274,7 @@ body {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
   gap: 20px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .page-card {
@@ -350,7 +358,7 @@ body {
   transition: background-color var(--transition), color var(--transition);
 }
 .page-card .page-tools button:hover { background: var(--bg-subtle); color: var(--text-primary); }
-.page-card .page-tools .btn-danger { background: transparent; border: none; }
+.page-card .page-tools .btn-danger { background: transparent; border: none; box-shadow: none; }
 .page-card .page-tools .btn-danger:hover { background: var(--danger-soft); color: var(--danger); }
 .page-card .page-tools .icon { width: 16px; height: 16px; }
 .page-card .grab-handle { touch-action: none; cursor: grab; }
@@ -375,36 +383,11 @@ body {
   color: var(--text-secondary); font: inherit; cursor: pointer;
   transition: border-color var(--transition), background-color var(--transition), color var(--transition);
 }
-.add-card:hover { border-color: var(--ink); background: var(--bg-surface); color: var(--text-primary); }
+.add-card:hover, .add-card.is-dragover { border-color: var(--ink); background: var(--bg-surface); color: var(--text-primary); }
 .add-card__icon { width: 44px; height: 44px; border-radius: 12px; background: var(--bg-subtle); display: grid; place-items: center; }
 .add-card__icon .icon { width: 22px; height: 22px; }
 .add-card__title { font-size: 14px; font-weight: 600; }
 .add-card__sub { font-size: 12px; color: var(--text-muted); }
-
-.empty-state {
-  margin: 0;
-  max-width: 560px;
-  text-align: center;
-  color: var(--text-muted);
-  font-size: 0.9375rem;
-  line-height: 1.55;
-  padding: 48px 24px;
-  border: 1.5px dashed rgba(20, 21, 24, 0.18);
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.5);
-}
-.empty-state::before {
-  content: "";
-  display: block;
-  width: 52px; height: 66px;
-  margin: 0 auto 18px;
-  border: 2px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background:
-    linear-gradient(var(--border-strong), var(--border-strong)) 10px 14px / 30px 2px no-repeat,
-    linear-gradient(var(--border-strong), var(--border-strong)) 10px 24px / 30px 2px no-repeat,
-    linear-gradient(var(--border-strong), var(--border-strong)) 10px 34px / 18px 2px no-repeat;
-}
 
 /* Mobile dock (mock: sticky bottom action bar, hidden on desktop) */
 .mobile-dock { display: none; }
@@ -492,9 +475,32 @@ body.editor-open #app-main {
 .pane { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 #view-editor.in-frame { flex: 1 1 0%; min-height: 0; gap: 0; padding: 0; }
 #view-editor.in-frame #frame-pane { flex: 1 1 0%; min-height: 0; gap: 12px; padding: 24px; }
-#view-editor:not(.in-frame) #look-pane { flex: 1 0 auto; gap: 12px; padding: 24px; }
+#view-editor:not(.in-frame) #look-pane { flex: 1 1 0%; min-height: 0; gap: 12px; padding: 24px; }
 #view-editor.in-frame .page-filmstrip { margin-bottom: 24px; }
 #view-editor:not(.in-frame) .page-filmstrip { margin-bottom: 24px; }
+
+/* The rail and stage live beneath the full-width top bar. Both editor
+   modes share the same bounded workspace so their tools stay visible. */
+.editor-workspace { display: flex; flex: 1 1 0%; min-height: 0; overflow: hidden; }
+.editor-stage-wrap { display: flex; flex-direction: column; flex: 1 1 0%; min-width: 0; min-height: 0; }
+.editor-stage { display: flex; align-items: center; justify-content: center; flex: 1 1 0%; min-width: 0; min-height: 0; }
+#view-editor .crop-stage, #view-editor .edit-preview-wrap {
+  flex: 0 1 auto;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 3 / 4;
+}
+@supports (width: 1cqw) {
+  .editor-stage { container-type: size; }
+  #view-editor .crop-stage, #view-editor .edit-preview-wrap {
+    width: min(100cqw, 75cqh);
+    height: auto;
+    max-height: 100%;
+  }
+}
 
 /* Bottom tool docks (dark) – ID-scoped so the generic light
    .btn secondary rule (.btn:not(...) has 0,4,0) can never turn
@@ -564,7 +570,7 @@ body.editor-open #app-main {
   border: 1px solid var(--studio-border); border-radius: 10px; box-shadow: none;
 }
 #view-editor .zoom-controls .btn:hover { background: var(--studio-elevated); }
-@media (min-width: 700px) { .zoom-controls { display: flex; } }
+@media (min-width: 769px) { .zoom-controls { display: flex; } }
 
 .chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
 #view-editor .chip { min-height: 38px; padding: 0 14px; border-radius: 10px; font-weight: 550; }
@@ -639,35 +645,18 @@ body.editor-open #app-main {
 }
 
 .page-sidebar { display: none; }
-@media (min-width: 700px) {
+@media (min-width: 769px) {
   .page-filmstrip { display: none; }
-}
-@media (min-width: 700px) {
-  :root { --sidebar-w: 104px; }
   body.editor-open .page-sidebar {
     display: flex; flex-direction: column; gap: 12px;
-    /* Mock: the rail starts BELOW the 60px studio top bar, not
-       beside it – the top bar spans the full width. */
-    position: fixed; top: calc(60px + var(--safe-top)); bottom: 0; left: 0; z-index: 6;
-    width: var(--sidebar-w);
-    padding: 14px 12px calc(14px + var(--safe-bottom)) calc(12px + env(safe-area-inset-left, 0px));
+    width: 104px; flex: none;
+    padding: 14px 12px calc(14px + var(--safe-bottom));
     overflow-x: hidden; overflow-y: auto; scrollbar-width: thin;
     background: #14161a;
     border-right: 1px solid var(--studio-border);
   }
-  body.editor-open .page-sidebar .strip-thumb { display: block; width: 100%; margin-bottom: 0; opacity: 0.58; }
+  body.editor-open .page-sidebar .strip-thumb { display: block; width: 100%; margin: 0; aspect-ratio: 3 / 4; opacity: 0.58; }
   body.editor-open .page-sidebar .strip-thumb.current { opacity: 1; }
-  body.editor-open #app-header, body.editor-open #app-main { margin-left: var(--sidebar-w); }
-  body.editor-open #app-main { width: auto; max-width: none; }
-  /* The studio top bar spans the full width (mock), so it pulls
-     back over the rail's column; the rail starts below it. */
-  body.editor-open #view-editor > .view-toolbar:first-child {
-    margin-left: calc(-1 * var(--sidebar-w));
-    width: calc(100% + var(--sidebar-w));
-  }
-}
-@media (min-width: 700px) {
-  #view-editor.in-frame #frame-pane { padding: 24px; }
 }
 
 /* ---------- export (mock §6) ---------- */
@@ -830,7 +819,7 @@ body.editor-open #app-main {
 .format-btn[aria-checked="true"] { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-xs); font-weight: 550; }
 .format-btn .icon-slot .icon { width: 14px; height: 14px; }
 
-.format-hint { padding: 0 22px; margin: -6px 0 12px; color: var(--text-muted); font-size: 12.5px; line-height: 1.45; }
+.format-hint { padding: 0 4px; margin: 12px 0 0; color: var(--text-muted); font-size: 12.5px; line-height: 1.45; }
 
 .export-progress { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .progress-bar { height: 6px; border-radius: var(--radius-pill); background: var(--bg-subtle); overflow: hidden; }
@@ -903,7 +892,7 @@ body.editor-open .busy-overlay { background: rgba(17, 18, 21, 0.94); color: var(
 /* ---------- responsive (mock §7, <=768px) ---------- */
 
 @media (max-width: 768px) {
-  #app-header .app-header__inner { padding: 12px 16px; }
+  #app-header .app-header__inner { padding: calc(12px + var(--safe-top)) 16px 12px; }
   .header-actions { display: none; }
   #app-main { padding: 20px 16px 104px; }
   .section-hint { display: none; }
@@ -929,10 +918,12 @@ body.editor-open .busy-overlay { background: rgba(17, 18, 21, 0.94); color: var(
   .page-indicator { display: none; }
   #view-editor.in-frame { padding: 0; }
   #view-editor.in-frame #frame-pane, #view-editor:not(.in-frame) #look-pane { padding: 14px; }
-  #view-editor.in-frame .page-filmstrip, #view-editor:not(.in-frame) .page-filmstrip { margin-bottom: 14px; }
-  .crop-actions { width: 100%; justify-content: space-around; padding: 6px; }
-  .crop-actions .btn { flex: 1; justify-content: center; padding: 0 8px; font-size: 12.5px; }
+  #view-editor.in-frame .page-filmstrip, #view-editor:not(.in-frame) .page-filmstrip { margin-bottom: calc(14px + var(--safe-bottom)); }
+  #view-editor .crop-actions { width: 100%; justify-content: space-around; padding: 6px; }
+  #view-editor .crop-actions .btn { flex: 1; min-width: 0; justify-content: center; padding: 0 6px; font-size: 12.5px; white-space: normal; text-align: center; }
   .tool-divider { display: none; }
+  .page-filmstrip { --strip-long: 52px; flex: none; height: 66px; gap: 8px; padding: 6px 8px; }
+  .page-filmstrip .strip-thumb, .page-filmstrip .strip-thumb.landscape { width: 40px; height: 52px; aspect-ratio: auto; }
 
   /* Export mobile */
   .export-layout { grid-template-columns: 1fr; gap: 16px; }
@@ -940,14 +931,19 @@ body.editor-open .busy-overlay { background: rgba(17, 18, 21, 0.94); color: var(
   .summary-stack { width: 68px; height: 76px; margin-bottom: 0; flex-shrink: 0; }
   .summary-sheet { width: 42px; height: 56px; }
   .option-row { flex-direction: column; align-items: stretch; gap: 10px; padding: 16px; }
-  .option-row > .switch-row-inline { flex-direction: row; align-items: center; }
+  #row-ocr { flex-direction: row; align-items: center; }
   .filename-field { max-width: 100%; }
   .option-row select { width: 100%; }
 }
 
 @media (max-width: 479px) {
-  .brand__subtitle { display: none; }
-  .tool-divider { display: none; }
+  #view-editor > .view-toolbar:first-child { gap: 4px; padding-left: 6px; padding-right: 6px; }
+  .studio-btn { padding: 0 7px; }
+  .mode-btn { padding: 0 8px; }
+}
+
+@media (max-width: 350px) {
+  #btn-editor-back span[data-i18n] { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

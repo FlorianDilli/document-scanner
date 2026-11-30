@@ -31,6 +31,7 @@ function navigate(view, params = {}) {
   // Editor is a focused full-screen task: its toolbar is the top
   // row, so the photo stage reclaims all of the head space.
   document.body.classList.toggle('editor-open', view === 'editor');
+  document.body.classList.toggle('export-open', view === 'export');
   window.scrollTo(0, 0);
   views[view].show(params);
 }

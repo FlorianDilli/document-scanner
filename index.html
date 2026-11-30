@@ -56,7 +56,7 @@
       <div class="section-head">
         <div class="section-head__left">
           <h2 data-i18n="yourScans">Meine Scans</h2>
-          <span id="page-counter" class="page-counter hidden"></span>
+          <span id="page-counter" class="page-counter">0 Seiten</span>
         </div>
         <span class="section-hint" data-i18n="scansHint">Seite anklicken zum Zuschneiden oder Optimieren</span>
       </div>
@@ -101,50 +101,57 @@
         </button>
       </div>
 
-      <div id="frame-pane" class="pane">
-        <div id="frame-stage" class="crop-stage">
-          <canvas id="crop-canvas"></canvas>
-        </div>
-        <div class="view-toolbar crop-actions">
-          <button id="btn-redetect" class="btn" type="button">
-            <span class="icon-slot" data-icon="wand"></span>
-            <span data-i18n="redetect">Erneut erkennen</span>
-          </button>
-          <span class="tool-divider" aria-hidden="true"></span>
-          <button id="btn-reset-crop" class="btn" type="button">
-            <span class="icon-slot" data-icon="expand"></span>
-            <span data-i18n="resetCrop">Auf ganzes Bild</span>
-          </button>
-          <span class="tool-divider" aria-hidden="true"></span>
-          <button id="btn-rotate" class="btn" type="button" aria-label="Drehen">
-            <span class="icon-slot" data-icon="rotate"></span>
-            <span data-i18n="rotate">Drehen</span>
-          </button>
+      <div class="editor-workspace">
+        <aside id="page-sidebar" class="page-sidebar" aria-label="Seitenauswahl"></aside>
+        <div class="editor-stage-wrap">
+          <div id="frame-pane" class="pane">
+            <div class="editor-stage">
+              <div id="frame-stage" class="crop-stage">
+                <canvas id="crop-canvas"></canvas>
+              </div>
+            </div>
+            <div class="view-toolbar crop-actions">
+              <button id="btn-redetect" class="btn" type="button">
+                <span class="icon-slot" data-icon="wand"></span>
+                <span data-i18n="redetect">Erneut erkennen</span>
+              </button>
+              <span class="tool-divider" aria-hidden="true"></span>
+              <button id="btn-reset-crop" class="btn" type="button">
+                <span class="icon-slot" data-icon="expand"></span>
+                <span data-i18n="resetCrop">Ganzes Bild</span>
+              </button>
+              <span class="tool-divider" aria-hidden="true"></span>
+              <button id="btn-rotate" class="btn" type="button" aria-label="Drehen">
+                <span class="icon-slot" data-icon="rotate"></span>
+                <span data-i18n="rotate">Drehen</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="look-pane" class="pane hidden">
+            <div class="editor-stage">
+              <div id="edit-preview-wrap" class="edit-preview-wrap">
+                <div id="edit-preview-stack" class="edit-preview-stack">
+                  <canvas id="edit-preview"></canvas>
+                  <canvas id="edit-preview-next"></canvas>
+                </div>
+                <div id="zoom-controls" class="zoom-controls">
+                  <button id="btn-zoom-out" class="btn btn-icon" type="button">
+                    <span class="icon-slot" data-icon="zoomOut"></span>
+                  </button>
+                  <button id="btn-zoom-in" class="btn btn-icon" type="button">
+                    <span class="icon-slot" data-icon="zoomIn"></span>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div id="filter-chips" class="crop-actions filter-actions"></div>
+          </div>
+
+          <!-- Mobile page switcher; the desktop rail is in the workspace above. -->
+          <nav id="page-filmstrip" class="page-filmstrip" aria-label="Seiten"></nav>
         </div>
       </div>
-
-      <div id="look-pane" class="pane hidden">
-        <div id="edit-preview-wrap" class="edit-preview-wrap">
-          <div id="edit-preview-stack" class="edit-preview-stack">
-            <canvas id="edit-preview"></canvas>
-            <canvas id="edit-preview-next"></canvas>
-          </div>
-          <div id="zoom-controls" class="zoom-controls">
-            <button id="btn-zoom-out" class="btn btn-icon" type="button">
-              <span class="icon-slot" data-icon="zoomOut"></span>
-            </button>
-            <button id="btn-zoom-in" class="btn btn-icon" type="button">
-              <span class="icon-slot" data-icon="zoomIn"></span>
-            </button>
-          </div>
-        </div>
-        <div id="filter-chips" class="crop-actions filter-actions"></div>
-      </div>
-
-      <!-- Filmstrip page switcher: previews of all pages, tap to jump.
-           Mobile: sticky rail at the bottom; desktop: fixed rail on
-           the left edge of the screen. Built by views/pageEditor.js. -->
-      <nav id="page-filmstrip" class="page-filmstrip" aria-label="Seiten"></nav>
     </section>
 
     <!-- ============ EXPORT ============ -->
@@ -162,7 +169,15 @@
           <div class="summary-stack" aria-hidden="true">
             <div class="summary-sheet summary-sheet--back2"></div>
             <div class="summary-sheet summary-sheet--back1"></div>
-            <div class="summary-sheet summary-sheet--front"></div>
+            <div class="summary-sheet summary-sheet--front">
+              <svg viewBox="0 0 100 130" width="100%" height="100%" fill="none">
+                <rect x="10" y="12" width="46" height="6" rx="2" fill="#d4d4d8"/>
+                <rect x="10" y="26" width="80" height="44" rx="2" stroke="#d4d4d8"/>
+                <rect x="10" y="80" width="80" height="5" rx="1.5" fill="#e4e4e7"/>
+                <rect x="10" y="90" width="66" height="5" rx="1.5" fill="#e4e4e7"/>
+                <rect x="10" y="100" width="74" height="5" rx="1.5" fill="#e4e4e7"/>
+              </svg>
+            </div>
           </div>
           <div>
             <h2 class="summary-card__title" data-i18n="exportReadyTitle">Bereit zum Export</h2>
@@ -174,9 +189,9 @@
             <div class="option-row">
               <div class="option-info">
                 <span class="option-label" data-i18n="format">Format</span>
-                <span class="option-desc" data-i18n="formatDesc">Einzelne PDF-Datei oder Bildarchiv</span>
+                <span class="option-desc" data-i18n="formatDesc">Einzelne PDF-Datei oder einzelne Bilder</span>
               </div>
-              <div class="format-switch" id="opt-format" role="radiogroup">
+              <div class="format-switch" id="opt-format" role="radiogroup" aria-label="Exportformat">
                 <button class="format-btn" type="button" role="radio" aria-checked="true" data-format="pdf">
                   <span class="icon-slot" data-icon="pdf"></span>
                   <span data-i18n="formatPdf">PDF</span>
@@ -189,7 +204,7 @@
             </div>
             <div class="option-row">
               <div class="option-info">
-                <span class="option-label" data-i18n="quality">Qualität</span>
+                <label class="option-label" for="opt-quality" data-i18n="quality">Qualität</label>
                 <span class="option-desc" data-i18n="qualityDesc">Bestimmt Auflösung &amp; Dateigröße</span>
               </div>
               <div class="select-wrap">
@@ -202,14 +217,14 @@
             </div>
             <div class="option-row" id="row-ocr">
               <div class="option-info">
-                <span class="option-label" data-i18n="ocrToggle">Text erkennen (OCR)</span>
+                <label class="option-label" for="opt-ocr" data-i18n="ocrToggle">Text erkennen (OCR)</label>
                 <span class="option-desc" data-i18n="ocrDesc">Macht Text im PDF markier- &amp; durchsuchbar</span>
               </div>
               <input type="checkbox" id="opt-ocr" checked>
             </div>
             <div class="option-row">
               <div class="option-info">
-                <span class="option-label" data-i18n="filename">Dateiname</span>
+                <label class="option-label" for="opt-filename" data-i18n="filename">Dateiname</label>
               </div>
               <div class="filename-field">
                 <input type="text" id="opt-filename" value="scan">
@@ -223,16 +238,11 @@
             <p id="export-progress-text"></p>
             <button id="btn-export-cancel" class="btn btn-danger" type="button" data-i18n="cancel">Abbrechen</button>
           </div>
-          <button id="btn-export-start" class="btn btn-success btn-big" type="button" data-i18n="startExport">PDF erstellen</button>
+          <button id="btn-export-start" class="btn btn-success btn-big" type="button"><span class="icon-slot" data-icon="download"></span><span id="export-start-label" data-i18n="startExport">PDF erstellen</span></button>
         </div>
       </div>
     </section>
   </main>
-
-  <!-- Desktop page previews: fixed left sidebar while editing
-       (hidden on phones and outside the editor; built by
-       views/sidebar.js). -->
-  <aside id="page-sidebar" class="page-sidebar"></aside>
 
   <!-- Install / update / toast UI -->
   <div id="install-banner" class="banner hidden">

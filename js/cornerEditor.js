@@ -371,7 +371,8 @@ export class CornerEditor {
     const rect = this.canvas.getBoundingClientRect();
     const box = this.rotatedBox(angle);
     if (!box.width || !box.height) return 1;
-    return Math.min(rect.width / box.width, rect.height / box.height);
+    const inset = (KNOB_RADIUS + 2) * 2;
+    return Math.min(Math.max(1, rect.width - inset) / box.width, Math.max(1, rect.height - inset) / box.height);
   }
 
   // Fit transform: the turned image drawn "contain" inside the canvas.
@@ -383,9 +384,10 @@ export class CornerEditor {
     // While the photo turns, the scale comes from the animation (it
     // glides from the fit of the start orientation to the fit of the
     // end one) so the photo keeps its size instead of breathing.
+    const inset = (KNOB_RADIUS + 2) * 2;
     const scale = this.turnScale !== null
       ? this.turnScale
-      : Math.min(cssW / box.width, cssH / box.height);
+      : Math.min(Math.max(1, cssW - inset) / box.width, Math.max(1, cssH - inset) / box.height);
     return {
       scale,
       box,
@@ -552,15 +554,12 @@ export class CornerEditor {
       ctx.save();
       ctx.beginPath();
       ctx.arc(d.x, d.y, KNOB_RADIUS, 0, Math.PI * 2);
-      // Active corner inverts to ink so it reads as "selected".
-      ctx.fillStyle = i === this.dragIndex ? 'rgba(20, 20, 20, 0.92)' : 'rgba(255, 255, 255, 0.95)';
+      // White handles with a blue rim match the studio's crop overlay.
+      ctx.fillStyle = i === this.dragIndex ? '#2563eb' : '#ffffff';
       ctx.fill();
-      // The dragged dot is ink, so it keeps a white rim to stay visible.
-      if (i === this.dragIndex) {
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = '#ffffff';
-        ctx.stroke();
-      }
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = i === this.dragIndex ? '#ffffff' : '#2563eb';
+      ctx.stroke();
       ctx.restore();
     });
 

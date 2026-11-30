@@ -12,7 +12,7 @@
 //   * The cache name is versioned; old caches are
 //     deleted on activate.
 
-const CACHE = 'scanner-v44';
+const CACHE = 'scanner-v45';
 
 // App shell + small vendor files (precached at install).
 const PRECACHE = [
@@ -47,6 +47,7 @@ const PRECACHE = [
   './vendor/pdf-lib/pdf-lib.min.js',
   './vendor/pdf-lib/fontkit.umd.min.js',
   './vendor/fonts/NotoSans-Regular.ttf',
+  './vendor/fonts/Inter-Variable.ttf',
   // Large vendor files (OpenCV ~11 MB, Tesseract core
   // ~43 MB, tessdata ~5.6 MB) are precached too, but
   // each file is optional (see install handler).

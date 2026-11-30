@@ -105,10 +105,10 @@ function applyFormatUI() {
   const suffix = document.getElementById('opt-filename-suffix');
   suffix.textContent = isPdf ? '.pdf' : '.jpg';
   suffix.classList.remove('hidden');
-  const startBtn = document.getElementById('btn-export-start');
   const key = isPdf ? 'startExport' : 'startExportImages';
-  startBtn.setAttribute('data-i18n', key);
-  startBtn.textContent = ctx.t(key);
+  const label = document.getElementById('export-start-label');
+  label.setAttribute('data-i18n', key);
+  label.textContent = ctx.t(key);
   updateExportSummary();
 }
 

@@ -342,16 +342,15 @@ function render(pages) {
   if (drag) return;
 
   const grid = document.getElementById('page-grid');
-  const footer = document.getElementById('home-footer');
   const counter = document.getElementById('page-counter');
 
   // Drop thumbnails of removed pages; keep the rest.
   pruneThumbnailCache(pages);
 
   grid.textContent = '';
-  footer.classList.toggle('hidden', pages.length === 0);
-  counter.classList.toggle('hidden', pages.length === 0);
   counter.textContent = pageCountText(pages.length);
+  document.getElementById('btn-export').disabled = pages.length === 0;
+  document.getElementById('btn-export-dock').disabled = pages.length === 0;
 
   pages.forEach((page, index) => {
     const card = document.createElement('div');
@@ -497,6 +496,21 @@ function render(pages) {
   addSub.textContent = ctx.t('addPageSub');
   addCard.append(addIcon, addTitle, addSub);
   addCard.addEventListener('click', triggerImport);
+  addCard.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    addCard.classList.add('is-dragover');
+  });
+  addCard.addEventListener('dragleave', () => addCard.classList.remove('is-dragover'));
+  addCard.addEventListener('drop', (event) => {
+    event.preventDefault();
+    addCard.classList.remove('is-dragover');
+    importFiles(Array.from(event.dataTransfer.files).filter((file) => file.type.startsWith('image/')))
+      .catch((err) => {
+        console.error(err);
+        ctx.hideBusy();
+        ctx.toast(ctx.t('errGeneric'));
+      });
+  });
   grid.appendChild(addCard);
 
   if (focusPageId) {

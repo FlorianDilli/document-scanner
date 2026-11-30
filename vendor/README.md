@@ -13,6 +13,7 @@ offline, without any CDN at runtime. Versions are pinned exactly.
 | `pdf-lib/pdf-lib.min.js` | pdf-lib (UMD build) | 1.17.1 | https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js | MIT (Microsoft) |
 | `pdf-lib/fontkit.umd.min.js` | @pdf-lib/fontkit (UMD build, self-contained) | 1.1.1 | https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js | MIT |
 | `fonts/NotoSans-Regular.ttf` | Noto Sans Regular (Unicode TTF for the PDF text layer) | 2024 | https://github.com/notofonts/notofonts.github.io/blob/main/fonts/NotoSans/hinted/ttf/NotoSans-Regular.ttf | SIL Open Font License 1.1 |
+| `fonts/Inter-Variable.ttf` | Inter variable font (app interface) | Google Fonts revision `5026800` | https://github.com/google/fonts/blob/5026800714d07231937d92eb4cceabf06e05d74e/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf | SIL Open Font License 1.1 (`fonts/Inter-OFL.txt`) |
 
 ## Notes
 
