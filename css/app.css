@@ -138,7 +138,7 @@ body {
   box-shadow: var(--shadow-xs);
   overflow: hidden;
 }
-.brand__logo img { width: 38px; height: 38px; object-fit: contain; display: block; }
+.brand__logo svg { display: block; }
 .brand__text { display: flex; flex-direction: column; min-width: 0; }
 .brand__title { font-size: 15px; font-weight: 650; letter-spacing: -0.015em; line-height: 1.2; white-space: nowrap; }
 .brand__subtitle { font-size: 12px; color: var(--text-muted); line-height: 1.2; white-space: nowrap; }
@@ -496,8 +496,10 @@ body.editor-open #app-main {
 #view-editor.in-frame .page-filmstrip { margin-bottom: 24px; }
 #view-editor:not(.in-frame) .page-filmstrip { margin-bottom: 24px; }
 
-/* Bottom tool docks (dark) */
-.crop-actions {
+/* Bottom tool docks (dark) – ID-scoped so the generic light
+   .btn secondary rule (.btn:not(...) has 0,4,0) can never turn
+   these into white boxes inside the dark dock. */
+#view-editor .crop-actions {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -509,8 +511,9 @@ body.editor-open #app-main {
   max-width: none;
   width: auto;
   margin: 0 auto;
+  align-self: center;
 }
-.crop-actions .btn {
+#view-editor .crop-actions .btn {
   display: inline-flex; align-items: center; gap: 8px;
   height: 38px; min-height: 38px; padding: 0 14px;
   border-radius: 10px;
@@ -519,11 +522,11 @@ body.editor-open #app-main {
   background: transparent; border: none; box-shadow: none;
   transition: background-color var(--transition), color var(--transition);
 }
-.crop-actions .btn:hover { background: var(--studio-elevated); color: #fff; }
-.crop-actions .btn .icon { width: 15px; height: 15px; color: inherit; }
-.crop-actions .btn span[data-i18n] { display: block; }
-.crop-actions .btn.is-busy { cursor: progress; }
-.crop-actions .btn.is-busy .icon { animation: iconPulse 1.1s ease-in-out infinite; }
+#view-editor .crop-actions .btn:hover { background: var(--studio-elevated); color: #fff; }
+#view-editor .crop-actions .btn .icon { width: 15px; height: 15px; color: inherit; }
+#view-editor .crop-actions .btn span[data-i18n] { display: block; }
+#view-editor .crop-actions .btn.is-busy { cursor: progress; }
+#view-editor .crop-actions .btn.is-busy .icon { animation: iconPulse 1.1s ease-in-out infinite; }
 @keyframes iconPulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
 .tool-divider { width: 1px; height: 22px; background: var(--studio-border); margin: 0 2px; }
 
@@ -555,22 +558,22 @@ body.editor-open #app-main {
 #edit-preview, #edit-preview-next { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #edit-preview-next { opacity: 0; pointer-events: none; }
 .zoom-controls { position: absolute; right: 12px; bottom: 12px; z-index: 2; display: none; gap: 6px; }
-.zoom-controls .btn {
+#view-editor .zoom-controls .btn {
   min-width: 40px; min-height: 40px; padding: 0;
   background: var(--studio-surface); color: var(--studio-text);
   border: 1px solid var(--studio-border); border-radius: 10px; box-shadow: none;
 }
-.zoom-controls .btn:hover { background: var(--studio-elevated); }
+#view-editor .zoom-controls .btn:hover { background: var(--studio-elevated); }
 @media (min-width: 700px) { .zoom-controls { display: flex; } }
 
 .chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.chip { min-height: 38px; padding: 0 14px; border-radius: 10px; font-weight: 550; }
-.chip:hover { background: var(--studio-elevated); border-color: transparent; }
-.chip:active { transform: scale(0.97); }
-.chip[aria-pressed="true"] { background: var(--studio-elevated); color: #fff; font-weight: 550; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
-.filter-actions { display: inline-flex; }
-.filter-actions .chip .icon { width: 15px; height: 15px; color: inherit; }
-.filter-actions .chip span:not(.icon-slot) { display: block; }
+#view-editor .chip { min-height: 38px; padding: 0 14px; border-radius: 10px; font-weight: 550; }
+#view-editor .chip:hover { background: var(--studio-elevated); border-color: transparent; }
+#view-editor .chip:active { transform: scale(0.97); }
+#view-editor .chip[aria-pressed="true"] { background: var(--studio-elevated); color: #fff; font-weight: 550; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+#view-editor .filter-actions { display: inline-flex; }
+#view-editor .filter-actions .chip .icon { width: 15px; height: 15px; color: inherit; }
+#view-editor .filter-actions .chip span:not(.icon-slot) { display: block; }
 .btn.btn-icon { padding: 10px; min-width: 48px; border-radius: var(--radius-sm); }
 
 /* ---------- filmstrip + sidebar rails (dark) ---------- */
@@ -643,7 +646,9 @@ body.editor-open #app-main {
   :root { --sidebar-w: 104px; }
   body.editor-open .page-sidebar {
     display: flex; flex-direction: column; gap: 12px;
-    position: fixed; top: 0; bottom: 0; left: 0; z-index: 6;
+    /* Mock: the rail starts BELOW the 60px studio top bar, not
+       beside it – the top bar spans the full width. */
+    position: fixed; top: calc(60px + var(--safe-top)); bottom: 0; left: 0; z-index: 6;
     width: var(--sidebar-w);
     padding: 14px 12px calc(14px + var(--safe-bottom)) calc(12px + env(safe-area-inset-left, 0px));
     overflow-x: hidden; overflow-y: auto; scrollbar-width: thin;
@@ -654,6 +659,12 @@ body.editor-open #app-main {
   body.editor-open .page-sidebar .strip-thumb.current { opacity: 1; }
   body.editor-open #app-header, body.editor-open #app-main { margin-left: var(--sidebar-w); }
   body.editor-open #app-main { width: auto; max-width: none; }
+  /* The studio top bar spans the full width (mock), so it pulls
+     back over the rail's column; the rail starts below it. */
+  body.editor-open #view-editor > .view-toolbar:first-child {
+    margin-left: calc(-1 * var(--sidebar-w));
+    width: calc(100% + var(--sidebar-w));
+  }
 }
 @media (min-width: 700px) {
   #view-editor.in-frame #frame-pane { padding: 24px; }

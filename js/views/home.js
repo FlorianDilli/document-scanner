@@ -105,16 +105,22 @@ const prefersReducedMotion = () =>
 // height, so rows resize when the orientations mix (and offsetTop
 // is unaffected by the transforms the FLIP animation puts on the
 // cards).
+function pageCards(grid) {
+  return Array.from(grid.querySelectorAll('.page-card'));
+}
+
 function desiredIndex(grid, x, y) {
+  const cards = pageCards(grid);
   const g = grid.getBoundingClientRect();
-  const cell = grid.firstElementChild.getBoundingClientRect();
+  const cell = cards[0].getBoundingClientRect();
   const gap = gridGap(grid);
   const cols = Math.max(1, Math.round((g.width + gap) / (cell.width + gap)));
   const col = Math.floor((x - g.left + gap / 2) / (cell.width + gap));
 
   // Row bands in grid coordinates (layout offsets, transform-free).
+  // Only page cards count – the add-tile is not a reorder target.
   const rows = []; // { top, bottom }
-  for (const child of grid.children) {
+  for (const child of cards) {
     const top = child.offsetTop - grid.offsetTop;
     const bottom = top + child.offsetHeight;
     const last = rows[rows.length - 1];
@@ -138,16 +144,18 @@ function desiredIndex(grid, x, y) {
     row = i;
   }
   return Math.min(
-    grid.children.length - 1,
+    cards.length - 1,
     Math.max(0, row) * cols + Math.min(cols - 1, Math.max(0, col))
   );
 }
 
-// Move the dragged card to slot `targetIndex`; the cards making way
-// get a FLIP animation. Returns true when the order changed.
+// Move the dragged card to slot `targetIndex` (page-card order only);
+// the cards making way get a FLIP animation. Returns true when the
+// order changed. The add-tile stays last and is never a slot.
 function placeCard(dragSession, targetIndex) {
   const { grid, card } = dragSession;
-  const children = Array.prototype.slice.call(grid.children);
+  const children = pageCards(grid);
+  const addTile = grid.querySelector('.add-card');
   if (targetIndex < 0 || targetIndex >= children.length) return false;
   const curIndex = children.indexOf(card);
   if (curIndex === targetIndex) return false;
@@ -157,12 +165,13 @@ function placeCard(dragSession, targetIndex) {
     : children.filter((c) => c !== card);
   const rects = new Map(moving.map((c) => [c, c.getBoundingClientRect()]));
   // Reference child: moving forward, the removal of the card shifts
-  // every later index left by one, so aim one slot further.
+  // every later index left by one, so aim one slot further. When the
+  // request is the last page slot, insert before the add-tile.
   grid.insertBefore(
     card,
     targetIndex > curIndex
       ? targetIndex + 1 >= children.length
-        ? null
+        ? addTile
         : children[targetIndex + 1]
       : children[targetIndex]
   );
@@ -201,7 +210,7 @@ function endDrag(dropped) {
     setTimeout(() => {
       suppressCardClick = false;
     }, 400);
-    const to = Array.prototype.indexOf.call(grid.children, card);
+    const to = pageCards(grid).indexOf(card);
     if (to !== fromIndex) {
       state.movePage(id, to);
       persistOrder();
@@ -275,8 +284,8 @@ function wireDragHandlers(grid, card, handle, pageId) {
       grid,
       card,
       id: pageId,
-      fromIndex: Array.prototype.indexOf.call(grid.children, card),
-      curIndex: Array.prototype.indexOf.call(grid.children, card),
+      fromIndex: pageCards(grid).indexOf(card),
+      curIndex: pageCards(grid).indexOf(card),
       moved: false,
       startX: e.clientX,
       startY: e.clientY,
@@ -333,7 +342,6 @@ function render(pages) {
   if (drag) return;
 
   const grid = document.getElementById('page-grid');
-  const empty = document.getElementById('empty-state');
   const footer = document.getElementById('home-footer');
   const counter = document.getElementById('page-counter');
 
@@ -341,7 +349,6 @@ function render(pages) {
   pruneThumbnailCache(pages);
 
   grid.textContent = '';
-  empty.classList.toggle('hidden', pages.length > 0);
   footer.classList.toggle('hidden', pages.length === 0);
   counter.classList.toggle('hidden', pages.length === 0);
   counter.textContent = pageCountText(pages.length);
