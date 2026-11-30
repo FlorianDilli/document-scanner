@@ -466,6 +466,23 @@ function syncModeButtons() {
     .classList.toggle('in-frame', currentMode === 'frame');
 }
 
+// Top-bar page indicator ("Seite x von y").
+function updatePageIndicator() {
+  const el = document.getElementById('editor-page-indicator');
+  if (!el) return;
+  const pages = state.getPages();
+  if (!currentPage || !pages.length) {
+    el.textContent = '';
+    return;
+  }
+  const idx = pages.findIndex((p) => p.id === currentPage.id);
+  if (idx < 0) {
+    el.textContent = '';
+    return;
+  }
+  el.textContent = ctx.t('editorPageOf', { current: idx + 1, total: pages.length });
+}
+
 // Mobile filmstrip + desktop sidebar highlight. With fewer than two
 // pages the mobile strip hides itself.
 function refreshFilmstrip() {
@@ -473,6 +490,7 @@ function refreshFilmstrip() {
   strip.classList.toggle('hidden', !currentPage || state.getPages().length < 2);
   setSidebarCurrent(currentPage ? currentPage.id : null);
   renderPageList(strip, { currentId: currentPage ? currentPage.id : null, onSelect: gotoPage });
+  updatePageIndicator();
 }
 
 // Jump to a page from the filmstrip or sidebar. The working mode is
@@ -569,6 +587,7 @@ export function init(context) {
   });
 
   document.getElementById('btn-editor-done').addEventListener('click', done);
+  document.getElementById('btn-editor-back')?.addEventListener('click', done);
   document.getElementById('mode-frame').addEventListener('click', () => setMode('frame'));
   document.getElementById('mode-look').addEventListener('click', () => setMode('look'));
   document.getElementById('btn-redetect').addEventListener('click', runDetection);

@@ -74,6 +74,23 @@ function setProgress(current, total, text) {
 
 // Reflect the selected format in the options (OCR only makes sense
 // for the PDF text layer) and in the action button label.
+function updateExportSummary() {
+  const pages = state.getPages();
+  const n = pages.length;
+  const counter = document.getElementById('export-counter');
+  if (counter) {
+    counter.textContent = n === 1 ? ctx.t('pageCountOne') : ctx.t('pageCount', { count: n });
+  }
+  const meta = document.getElementById('export-summary-meta');
+  if (!meta) return;
+  if (format === 'pdf') {
+    const ocr = document.getElementById('opt-ocr')?.checked;
+    meta.textContent = ctx.t(ocr ? 'exportSummaryPdfOcr' : 'exportSummaryPdf', { count: n });
+  } else {
+    meta.textContent = ctx.t('exportSummaryImages', { count: n });
+  }
+}
+
 function applyFormatUI() {
   const isPdf = format === 'pdf';
   document.querySelectorAll('#opt-format .format-btn').forEach((btn) => {
@@ -92,6 +109,7 @@ function applyFormatUI() {
   const key = isPdf ? 'startExport' : 'startExportImages';
   startBtn.setAttribute('data-i18n', key);
   startBtn.textContent = ctx.t(key);
+  updateExportSummary();
 }
 
 function setFormat(next) {
@@ -252,6 +270,7 @@ export function init(context) {
     ctx.navigate('home');
   });
   document.getElementById('btn-export-start').addEventListener('click', startExport);
+  document.getElementById('opt-ocr')?.addEventListener('change', updateExportSummary);
   document.getElementById('btn-export-cancel').addEventListener('click', async () => {
     cancelled = true;
     await cancelOcr();

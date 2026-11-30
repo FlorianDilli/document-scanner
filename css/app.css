@@ -1,101 +1,83 @@
 /* ==========================================================================
-   Document Scanner – flat monochrome design system
+   Document Scanner – new skin (light app + dark editor studio)
    --------------------------------------------------------------------------
-   A pure 2D, black-and-white interface. Everything is drawn with fills
-   and 1px rules; there are no gradients, no glass, no soft "3D" bevels.
-   Depth comes from a strict four-step grey ramp plus hairlines.
+   Visual system mirrors the provided design mock 1:1 in tokens, radii
+   and surfaces while keeping every existing selector so the app logic
+   (ids, classes, aria states) is untouched.
 
-     --canvas   the page behind everything
-     --surface  cards, tiles, bars (the only white in light mode)
-     --sunken   wells and tracks: fields, segmented tracks, photo wells
-     --ink      the single emphasis colour (near-black in light mode,
-                near-white in dark mode). One solid ink element per view
-                marks the primary action.
-
-   Typography: system sans, tight tracking on headings, uppercase
-   micro-labels (0.125em tracking) for section and setting labels, tabular
-   figures for every number.
-
-   Geometry: four radii (--r-xs 6, --r-sm 10, --r-md 14, --r-lg 18).
-   Rules: --rule for hairlines, --rule-strong for emphasised borders.
-   Shadows exist only where an element genuinely floats (bars, toasts,
-   banners) and are kept flat and neutral.
-
-   Mobile-first, with an exactly inverted dark theme: the ink swaps
-   polarity, every ramp step swaps with its counterpart.
+   Typography: Inter where available, otherwise the system stack
+   (the CSP is `default-src 'self'`, Google Fonts would be blocked –
+   no CDN is loaded; the fallback matches the mock metrics).
    ========================================================================== */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  /* --- the grey ramp (light mode) --- */
-  --canvas: #ededeb;
-  --surface: #ffffff;
-  --surface-2: #f5f5f3;
-  --sunken: #e1e1de;
-  --ink: #0c0c0d;
+  /* 1. Design tokens (mock) */
+  --bg-app: #f5f5f3;
+  --bg-surface: #ffffff;
+  --bg-subtle: #ecece8;
+  --bg-mat: #efefe9;
+
+  --text-primary: #141518;
+  --text-secondary: #5a5e66;
+  --text-muted: #8a8f98;
+
+  --border-subtle: rgba(20, 21, 24, 0.08);
+  --border-strong: rgba(20, 21, 24, 0.16);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+
+  --ink: #18181b;
+  --ink-hover: #27272a;
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.12);
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+
+  /* Editor dark studio */
+  --studio-bg: #111215;
+  --studio-surface: #1b1d22;
+  --studio-elevated: #262930;
+  --studio-border: rgba(255, 255, 255, 0.1);
+  --studio-text: #f4f4f5;
+  --studio-muted: #9ca3af;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 9999px;
+
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --transition: 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Backwards-compatible aliases (older rules / JS do not read them,
+     but any external snippets keep working) */
+  --canvas: var(--bg-app);
+  --surface: var(--bg-surface);
+  --surface-2: #fafaf9;
+  --sunken: var(--bg-subtle);
   --ink-2: #3b3b40;
-  --muted: #6e6e73;
-
-  /* --- rules --- */
-  --rule: rgba(12, 12, 13, 0.12);
-  --rule-soft: rgba(12, 12, 13, 0.07);
-  --rule-strong: rgba(12, 12, 13, 0.26);
-
-  /* --- fixed photo well: near-black in both themes, so a scanned
-         document is always judged against neutral black --- */
-  --stage: #131313;
+  --muted: var(--text-muted);
+  --rule: var(--border-subtle);
+  --rule-soft: rgba(20, 21, 24, 0.07);
+  --rule-strong: var(--border-strong);
+  --stage: #23252a;
   --stage-edge: rgba(255, 255, 255, 0.08);
-
-  /* --- flat elevation for genuinely floating elements --- */
-  --shadow-float: 0 1px 1px rgba(12, 12, 13, 0.04), 0 8px 24px rgba(12, 12, 13, 0.10);
-  --shadow-drag: 0 12px 28px rgba(12, 12, 13, 0.18);
-
-  /* --- shapes --- */
+  --shadow-float: var(--shadow-sm);
+  --shadow-drag: var(--shadow-md);
   --r-xs: 6px;
-  --r-sm: 10px;
-  --r-md: 14px;
-  --r-lg: 18px;
-  --r-pill: 999px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
 
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%230c0c0d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235a5e66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
-  /* Safe-area insets get a hard cap: iOS 26 standalone PWAs (home
-     screen web apps) report a bottom inset that still reserves room
-     for browser controls which are not rendered in standalone mode
-     (WebKit bug 301172), so earlier versions docked the filmstrip
-     and floating UI dozens of points above the bottom edge. 59px
-     (top) and 34px (bottom) are the largest real insets on current
-     iOS hardware; anything larger is the phantom-controls bug. */
   --safe-top: min(env(safe-area-inset-top, 0px), 59px);
   --safe-bottom: min(env(safe-area-inset-bottom, 0px), 34px);
-
-  /* Full-height unit for the app shell. 100dvh is correct in Safari
-     (tracks the URL bar); standalone web apps override this to 100vh
-     (js/viewport.js pre-paint, main.js at runtime) because iOS
-     standalone mis-reports 100dvh on cold start (WebKit 254868). */
   --app-height: 100dvh;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #0b0b0c;
-    --surface: #161618;
-    --surface-2: #1d1d20;
-    --sunken: #232327;
-    --ink: #f4f4f2;
-    --ink-2: #c6c6c9;
-    --muted: #8c8c91;
-
-    --rule: rgba(255, 255, 255, 0.14);
-    --rule-soft: rgba(255, 255, 255, 0.08);
-    --rule-strong: rgba(255, 255, 255, 0.3);
-
-    --shadow-float: 0 1px 1px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.5);
-    --shadow-drag: 0 12px 28px rgba(0, 0, 0, 0.6);
-
-    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f4f4f2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  }
 }
 
 * { box-sizing: border-box; }
@@ -103,106 +85,77 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--canvas);
-  color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
   font-size: 16px;
-  /* Keep iOS from inflating fonts in landscape and never shrinking
-     them back. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* App shell: body is a definite full-height column so views
-   can bound their content to the visible viewport. Longer
-   views simply overflow and scroll the document as before.
-   --app-height defaults to 100dvh (correct in Safari, tracks
-   the URL bar); in standalone mode js/viewport.js and main.js
-   override it to 100vh, because iOS standalone reports 100dvh
-   as the screen height MINUS the status-bar inset on cold start
-   (WebKit bug 254868), which sank the whole shell and left a
-   system-drawn gap at the bottom. 100vh IS the full screen in
-   standalone (there is no URL bar). */
 body {
   height: var(--app-height, 100dvh);
   display: flex;
   flex-direction: column;
 }
 
-::selection { background: var(--ink); color: var(--surface); }
+::selection { background: var(--ink); color: #fff; }
 
-:is(.btn, .icon-btn, .chip, .mode-btn, .format-btn, .strip-thumb, select, input[type="text"], input[type="checkbox"], [tabindex], .page-card):focus-visible {
-  outline: 2px solid var(--ink);
+:is(.btn, .chip, .mode-btn, .format-btn, .strip-thumb, select, input[type="text"], input[type="checkbox"], [tabindex], .page-card, .add-card):focus-visible {
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-/* ---------- header ---------- */
+/* ---------- app header (mock: sticky blurred brand bar) ---------- */
 
 #app-header {
-  /* Not sticky: the body is a fixed-height flex column and only
-     #app-main scrolls, so the header never moves anyway. A sticky
-     element pinned at the top edge is what iOS 26/27 standalone
-     treats as a scroll-edge (Liquid Glass) blur under the status
-     bar; a static header avoids that material entirely. */
   position: relative;
-  z-index: 10;
+  z-index: 30;
+  background: rgba(245, 245, 243, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0;
+}
+#app-header .app-header__inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: calc(14px + var(--safe-top)) 24px 14px;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: calc(16px + var(--safe-top)) clamp(16px, 4vw, 28px) 16px;
-  background: var(--canvas);
-  /* A single hairline closes the masthead – the only horizontal rule
-     in the shell, so the header reads as a title bar. */
-  border-bottom: 1px solid var(--rule);
+  justify-content: space-between;
+  gap: 16px;
 }
-
-#app-title {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.15;
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brand__logo {
+  width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+  background: var(--ink); color: #fff;
+  display: grid; place-items: center;
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
 }
-
-/* Brand mark on a light circular tile, with the SVG adapting its ink
-   strokes to the active color scheme. */
-#app-logo {
-  flex: none;
-  width: 62px;
-  height: 62px;
-  padding: 5px;
-  box-sizing: border-box;
-  object-fit: contain;
-  border-radius: 50%;
-  background: #f6f6f8;
-}
+.brand__logo img { width: 38px; height: 38px; object-fit: contain; display: block; }
+.brand__text { display: flex; flex-direction: column; min-width: 0; }
+.brand__title { font-size: 15px; font-weight: 650; letter-spacing: -0.015em; line-height: 1.2; white-space: nowrap; }
+.brand__subtitle { font-size: 12px; color: var(--text-muted); line-height: 1.2; white-space: nowrap; }
+.header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 
 /* ---------- app shell ---------- */
 
 #app-main {
-  padding: 24px clamp(16px, 4vw, 28px) calc(48px + var(--safe-bottom));
-  max-width: 1020px;
-  /* Definite width. With only `margin: 0 auto` this flex item is
-     sized as fit-content, and one child with a wide intrinsic size
-     (e.g. the export filename input) would make the whole main
-     column – and every view inside – wider than the screen. */
   width: 100%;
+  max-width: 1120px;
   margin: 0 auto;
+  padding: 28px 24px 96px;
   flex: 1 1 0%;
   min-height: 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  /* Views longer than the viewport scroll here instead of being
-     clipped by the fixed-height body (iOS Safari safe-area quirks
-     can also shrink the visible viewport). Hide x-overflow so a
-     stray too-wide element can never make content pan sideways
-     or look cut off at the screen edge on phones.
-     Deliberately NO -webkit-overflow-scrolling: touch: the legacy
-     momentum-scroll path is a known iOS compositing-artifact source
-     (ghost blur torn out of place, exactly what we spent days on). */
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -211,1319 +164,780 @@ body {
   display: flex;
   flex-direction: column;
   gap: 20px;
-  /* Never grow past the shell: a child with wide intrinsic size
-     (long labels, form fields with a default `size`) would
-     otherwise inflate the whole view past the screen edge. */
   min-width: 0;
   animation: view-in 0.18s ease-out;
 }
-@keyframes view-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: none; }
-}
-
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .hidden { display: none !important; }
 
-/* ---------- buttons ----------
-   Hierarchy: .btn-primary / .btn-success = the one solid ink action
-   of a view; .btn = outlined secondary control; .btn-danger = a
-   secondary control that inverts to ink on interaction. */
+/* ---------- buttons (mock §3) ---------- */
 
 .btn {
-  min-height: 48px;
-  min-width: 44px;
-  padding: 12px 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--ink);
+  gap: 8px;
+  height: 40px;
+  min-height: 40px;
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: 10px;
   font: inherit;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 550;
   letter-spacing: -0.005em;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 0.08s ease, background-color 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+  transition: transform var(--transition), background-color var(--transition), box-shadow var(--transition), border-color var(--transition);
 }
-.btn:hover { border-color: var(--rule-strong); background: var(--surface-2); }
 .btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; transform: none; }
 
-/* disabled state for action buttons (including icon-only variants) */
-.btn:disabled,
-.icon-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-  pointer-events: none;
-  transform: none;
+.btn-primary { background: var(--ink); color: #fff; box-shadow: var(--shadow-xs); font-weight: 550; }
+.btn-primary:hover { background: var(--ink-hover); box-shadow: var(--shadow-sm); }
+
+.btn-success { background: var(--ink); color: #fff; box-shadow: var(--shadow-xs); font-weight: 600; }
+.btn-success:hover { background: var(--ink-hover); box-shadow: var(--shadow-sm); }
+
+.btn-secondary, .btn:not(.btn-primary):not(.btn-success):not(.btn-danger) {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-xs);
 }
+.btn:not(.btn-primary):not(.btn-success):not(.btn-danger):hover { background: #fafaf9; border-color: rgba(20, 21, 24, 0.24); }
 
-.btn-primary { background: var(--ink); color: var(--surface); font-weight: 700; border-color: var(--ink); }
-.btn-primary:hover { background: var(--ink); border-color: var(--ink); opacity: 0.85; }
+.btn-danger { background: var(--bg-surface); color: var(--danger); border-color: var(--border-strong); box-shadow: var(--shadow-xs); }
+.btn-danger:hover { background: var(--danger-soft); border-color: var(--danger); }
 
-/* the solid "finish" action: a solid ink block, the same weight as
-   the primary */
-.btn-success {
-  background: var(--ink);
-  color: var(--surface);
-  font-weight: 700;
-  border-color: var(--ink);
-}
-.btn-success:hover { background: var(--ink); border-color: var(--ink); opacity: 0.85; }
+.btn-big { height: 48px; min-height: 48px; padding: 0 22px; border-radius: 12px; font-size: 15px; font-weight: 600; }
 
-/* Destructive without colour: an outlined control that inverts to a
-   solid ink block when it is pressed. The weight change carries the
-   meaning – the interface stays strictly black and white. */
-.btn-danger {
-  background: transparent;
-  color: var(--ink);
-  font-weight: 600;
-  border-color: var(--rule-strong);
-}
-.btn-danger:hover { background: var(--sunken); border-color: var(--ink); }
+.btn .icon, .icon-btn .icon { flex: none; display: block; width: 18px; height: 18px; }
+.icon-slot { display: inline-grid; place-items: center; flex: none; }
+.icon-slot .icon { width: 16px; height: 16px; }
+.btn-big .icon-slot .icon { width: 18px; height: 18px; }
 
-.btn-big { font-size: 1.0625rem; padding: 16px 28px; min-height: 56px; letter-spacing: -0.01em; }
-
-/* Equal-weight tile buttons (camera + gallery): outlined panels with
-   the icon in a solid ink square, a label and a trailing arrow.
-   Neither is the "primary" action. */
-.btn-tile {
-  justify-content: flex-start;
-  gap: 14px;
-  min-height: 88px;
-  padding: 16px 18px;
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  font-size: 0.9375rem;
-  font-weight: 650;
-  text-align: left;
-}
-.btn-tile:hover { background: var(--surface-2); border-color: var(--rule-strong); }
-.btn-tile .icon-slot {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  border-radius: var(--r-sm);
-  background: var(--ink);
-  color: var(--surface);
-}
-.btn-tile .icon { width: 22px; height: 22px; }
-
-/* trailing chevron-arrow of a tile: pushed to the far edge */
-.tile-arrow {
-  display: inline-grid;
-  place-items: center;
-  margin-left: auto;
-  color: var(--muted);
-  transition: transform 0.15s ease, color 0.15s ease;
-}
-.tile-arrow .icon { width: 18px; height: 18px; }
-.btn-tile:hover .tile-arrow { transform: translateX(3px); color: var(--ink); }
-
-/* Round, icon-only confirm in the editor toolbar. */
-.btn.btn-done {
-  width: 48px;
-  height: 48px;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--ink);
-  color: var(--surface);
-  border-color: var(--ink);
-}
-.btn-done:hover { background: var(--ink); border-color: var(--ink); opacity: 0.85; }
-.btn-done .icon { width: 22px; height: 22px; }
-
-/* Visually hidden, still announced to assistive tech. */
 .sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
 
-/* inline SVG icons inside buttons */
-.btn .icon,
-.icon-btn .icon {
-  flex: none;
-  display: block;
-}
-.btn .icon { width: 18px; height: 18px; }
-.icon-btn .icon { width: 18px; height: 18px; }
+/* ---------- home: section bar ---------- */
 
-/* wrapper around an injected SVG so it centers and never in
-   the text flow */
-.icon-slot { display: inline-grid; place-items: center; }
-
-.icon-btn {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-md);
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  transition: transform 0.08s ease, background-color 0.15s ease;
-}
-.icon-btn:hover { background: var(--surface-2); border-color: var(--rule-strong); }
-.icon-btn:active { transform: scale(0.96); }
-
-/* ---------- cards ---------- */
-
-.card {
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-}
-
-.card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-/* Section titles are set as micro-labels: small, uppercase, tracked
-   out – the label of a panel, not a headline. */
-.card-head h3 {
-  margin: 0;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-  line-height: 1;
-}
-
-/* ---------- home: import ---------- */
-
-/* The import action is the primary control on the home view. */
-.import-card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
-  padding: 0 0 32px;
-  background: transparent;
-  border: 0;
-}
-
-.import-button {
-  width: min(100%, 420px);
-  min-height: 76px;
-  border-radius: var(--r-lg);
-  gap: 14px;
-  font-size: 1.125rem;
-}
-.import-button:hover { background: var(--ink); border-color: var(--ink); opacity: 0.85; }
-.import-button .icon-slot {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-}
-.import-button .icon { width: 48px; height: 48px; }
-.import-button:focus-visible { outline-offset: 4px; }
-.import-button:active { transform: scale(0.99); }
-
-/* ---------- home: scan list head ---------- */
-
-/* Scan title and count share a ruled heading above the page grid. */
 .section-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 16px;
-  border-bottom: 2px solid var(--ink);
+  gap: 12px;
+  margin-bottom: -2px;
+  border: none;
+  padding: 0;
 }
 .section-head h2 {
   margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(1.75rem, 3vw, 2.5rem);
-  font-weight: 400;
-  letter-spacing: -0.025em;
-  line-height: 1;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
-
-#import-buttons {
-  display: flex;
-  justify-content: center;
-  width: 100%;
+.section-head__left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.page-counter {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+.section-hint { font-size: 13px; color: var(--text-muted); flex-shrink: 0; }
 
-.hint { color: var(--muted); font-size: 0.9375rem; line-height: 1.5; margin: 0; }
-
-/* ---------- home: page grid ---------- */
+/* ---------- home: scans grid + cards (mock §4) ---------- */
 
 .page-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 16px;
-  /* Portrait and landscape pages get their exact proportions, so
-     neighboring cards differ in height: start-aligned cards hug
-     their image instead of stretching to the row's tallest one. */
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 20px;
   align-items: start;
 }
 
 .page-card {
   position: relative;
-  background: var(--surface);
-  border: 0.75px solid var(--rule);
-  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   cursor: pointer;
-  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
 }
-.page-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--rule-strong);
-  box-shadow: var(--shadow-float);
-}
+.page-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); border-color: var(--border-strong); }
 .page-card:active { transform: scale(0.99); }
+.page-card.drag-lift { transition: none; pointer-events: none; z-index: 5; opacity: 0.95; box-shadow: var(--shadow-md); }
 
-/* The frame ratio is the page's exact proportion (set inline per
-   page from its warp geometry + rotation); the 3:4 fallback only
-   covers a missing page model. `contain` guarantees the whole
-   processed page stays visible – e.g. while a stale thumbnail is
-   being regenerated inside the new frame. The sunken well doubles
-   as the placeholder. */
+.page-card__preview {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  background: var(--bg-mat);
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
 .page-card img {
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  height: 100%;
   object-fit: contain;
-  background: var(--sunken);
-  padding: 12px;
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(0, 0, 0, 0.05);
   box-sizing: border-box;
 }
-
-/* square ink tab with the sheet number */
 .page-card .page-num {
   position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 1;
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  background: var(--ink);
-  color: var(--surface);
-  border: 0;
-  font-size: 0.875rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  padding: 0;
-  border-radius: var(--r-xs);
+  top: 10px; left: 10px; z-index: 2;
+  min-width: 24px; height: 24px; padding: 0 7px;
+  border-radius: 7px;
+  background: rgba(24, 24, 27, 0.82);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  display: inline-flex; align-items: center; justify-content: center;
 }
-
-.page-card .page-tools {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.page-card .page-tools button {
-  min-width: 32px;
-  min-height: 32px;
-  display: grid;
-  place-items: center;
-  border: 1px solid var(--rule);
-  border-radius: var(--r-xs);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 0.9rem;
-  line-height: 1;
-  cursor: pointer;
-  padding: 0;
-  font: inherit;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-}
-.page-card .page-tools button:hover { border-color: var(--rule-strong); }
-.page-card .page-tools button:active { transform: scale(0.94); }
-.page-card .page-tools .icon { width: 16px; height: 16px; }
-
-/* delete affordance: inverts to a solid ink block on interaction, so
-   the destructive weight is unmistakable without a single colour */
-.page-card .page-tools .btn-danger {
-  color: var(--ink);
-  background: var(--surface);
-  border-color: var(--rule);
-}
-.page-card .page-tools .btn-danger:hover,
-.page-card .page-tools .btn-danger:focus-visible {
-  color: var(--surface);
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-/* drag & drop reorder: grip handle (pointer events, touch-first) */
-.page-card .grab-handle {
-  touch-action: none;
-  cursor: grab;
-  color: var(--muted);
-}
-.page-card .grab-handle:active { cursor: grabbing; }
-
-/* lifted while dragging; inline transform moves it under the finger */
-.page-card.drag-lift {
-  transition: none;
+.page-card__edit-overlay {
+  position: absolute; inset: 0; z-index: 1;
+  background: rgba(20, 21, 24, 0.14);
+  opacity: 0;
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity var(--transition);
   pointer-events: none;
-  z-index: 5;
-  opacity: 0.95;
-  box-shadow: var(--shadow-drag);
 }
-
-/* hint that auto-detection failed for this page */
+.page-card:hover .page-card__edit-overlay { opacity: 1; }
+.page-card__edit-chip {
+  background: rgba(24, 24, 27, 0.9); color: #fff;
+  font-size: 12px; font-weight: 550;
+  padding: 6px 12px; border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
+}
+.page-card__footer {
+  padding: 10px 10px 10px 14px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+.page-card__meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.page-card__label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.page-card__tag { font-size: 11px; color: var(--text-muted); }
+.page-card .page-tools { display: flex; align-items: center; gap: 2px; position: static; }
+.page-card .page-tools button {
+  width: 32px; height: 32px; min-width: 32px; min-height: 32px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; border-radius: 8px; background: transparent;
+  color: var(--text-secondary); cursor: pointer; padding: 0; font: inherit;
+  transition: background-color var(--transition), color var(--transition);
+}
+.page-card .page-tools button:hover { background: var(--bg-subtle); color: var(--text-primary); }
+.page-card .page-tools .btn-danger { background: transparent; border: none; }
+.page-card .page-tools .btn-danger:hover { background: var(--danger-soft); color: var(--danger); }
+.page-card .page-tools .icon { width: 16px; height: 16px; }
+.page-card .grab-handle { touch-action: none; cursor: grab; }
+.page-card .grab-handle:active { cursor: grabbing; }
 .page-card .page-badge {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: var(--ink);
-  color: var(--surface);
-  border: 0;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  padding: 4px 8px;
-  border-radius: var(--r-xs);
+  position: absolute; left: 10px; bottom: 10px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 5px;
+  background: rgba(24, 24, 27, 0.82); backdrop-filter: blur(6px);
+  color: #fff; font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 7px;
   pointer-events: none;
 }
 .page-card .page-badge .icon { width: 12px; height: 12px; }
 
-/* Keep the export action reachable without moving the page count away
-   from its scan-list heading. */
-#view-home { padding-bottom: 92px; }
-.home-footer {
-  position: fixed;
-  right: calc(16px + env(safe-area-inset-right, 0px));
-  bottom: calc(16px + var(--safe-bottom));
-  z-index: 8;
-  display: flex;
-  align-items: center;
-  padding: 0;
+/* Add tile inside the grid */
+.add-card {
+  border: 1.5px dashed rgba(20, 21, 24, 0.18);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.5);
+  min-height: 260px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: 24px; text-align: center;
+  color: var(--text-secondary); font: inherit; cursor: pointer;
+  transition: border-color var(--transition), background-color var(--transition), color var(--transition);
 }
-.page-counter {
-  color: var(--muted);
-  font-weight: 500;
-  font-size: 1.125rem;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-.home-footer-actions { display: flex; }
-.home-footer .btn-success { min-height: 46px; }
+.add-card:hover { border-color: var(--ink); background: var(--bg-surface); color: var(--text-primary); }
+.add-card__icon { width: 44px; height: 44px; border-radius: 12px; background: var(--bg-subtle); display: grid; place-items: center; }
+.add-card__icon .icon { width: 22px; height: 22px; }
+.add-card__title { font-size: 14px; font-weight: 600; }
+.add-card__sub { font-size: 12px; color: var(--text-muted); }
 
 .empty-state {
   margin: 0;
   max-width: 560px;
   text-align: center;
-  color: var(--muted);
+  color: var(--text-muted);
   font-size: 0.9375rem;
   line-height: 1.55;
   padding: 48px 24px;
-  background: transparent;
-  /* A dashed rule marks the slot as "nothing here yet" – a flat,
-     drawn placeholder instead of a filled panel. */
-  border: 1px dashed var(--rule-strong);
-  border-radius: var(--r-lg);
+  border: 1.5px dashed rgba(20, 21, 24, 0.18);
+  border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.5);
 }
-/* little line-art document illustration, drawn with rules only */
 .empty-state::before {
   content: "";
   display: block;
-  width: 52px;
-  height: 66px;
+  width: 52px; height: 66px;
   margin: 0 auto 18px;
-  border: 2px solid var(--rule-strong);
-  border-radius: var(--r-xs);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   background:
-    linear-gradient(var(--rule-strong), var(--rule-strong)) 10px 14px / 30px 2px no-repeat,
-    linear-gradient(var(--rule-strong), var(--rule-strong)) 10px 24px / 30px 2px no-repeat,
-    linear-gradient(var(--rule-strong), var(--rule-strong)) 10px 34px / 18px 2px no-repeat;
+    linear-gradient(var(--border-strong), var(--border-strong)) 10px 14px / 30px 2px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) 10px 24px / 30px 2px no-repeat,
+    linear-gradient(var(--border-strong), var(--border-strong)) 10px 34px / 18px 2px no-repeat;
 }
 
-/* ---------- toolbars ---------- */
+/* Mobile dock (mock: sticky bottom action bar, hidden on desktop) */
+.mobile-dock { display: none; }
+.home-footer { display: none; }
 
-.view-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  /* On very narrow screens a long button + title row would be wider
-     than the viewport; wrapping keeps everything on screen. */
-  flex-wrap: wrap;
-}
-.toolbar-title {
-  font-weight: 700;
-  font-size: 1.0625rem;
-  letter-spacing: -0.02em;
-  text-align: center;
-}
-/* Export toolbar: the title is centred over the row on its own layer,
-   so the back button (which can be wide) can never push it out of
-   place. */
-#view-export .view-toolbar {
-  position: relative;
-  display: flex;
-  justify-content: flex-start;
-}
-#view-export .toolbar-title {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-}
-/* On the narrowest screens the back button shrinks to its arrow; the
-   accessible name stays on the button itself. */
-@media (max-width: 479px) {
-  #view-export #btn-export-back { width: 44px; padding: 0; }
-  #view-export #btn-export-back span[data-i18n] { display: none; }
-}
-/* Crop actions: the three frame tools live in one flat panel – a
-   surface card with a hairline, no shadow, like every other card in
-   the app. Inside it the actions are borderless and stack the icon
-   above the label, the way the reference toolbar does. The panel is
-   capped and centered so it reads as a compact group on wide screens
-   too. */
-.crop-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: stretch;
-  gap: 4px;
-  width: 100%;
-  max-width: 520px;
-  margin: 0 auto;
-  padding: 10px 8px;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
-}
-.crop-actions .btn {
-  min-height: 0;
-  min-width: 0;
-  padding: 8px 6px;
-  flex-direction: column;
-  gap: 7px;
-  text-align: center;
-  line-height: 1.2;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--muted);
-  background: transparent;
-  border: 0;
-  border-radius: var(--r-sm);
-}
-.crop-actions .btn:hover {
-  background: var(--surface-2);
-  border-color: transparent;
-  color: var(--ink);
-}
-.crop-actions .btn .icon { width: 26px; height: 26px; color: var(--ink); }
-.crop-actions .btn span[data-i18n] {
-  display: block;
-  max-width: 100%;
-  line-height: 1.25;
-}
-/* While an action runs, its icon breathes in grey instead of blocking
-   the whole screen with a loading overlay. */
-.crop-actions .btn.is-busy { cursor: progress; }
-.crop-actions .btn.is-busy .icon {
-  color: var(--muted);
-  animation: iconPulse 1.1s ease-in-out infinite;
-}
-@keyframes iconPulse {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
-}
-
-/* ---------- page editor ---------- */
-
-/* The editor is a focused full-screen task: the app header is
-   hidden (toggled from main.js) and the editor toolbar becomes
-   the top row, so the photo stage reclaims all of the head
-   space. */
+/* ---------- editor: dark studio (mock §5) ---------- */
 
 body.editor-open #app-header { display: none; }
-
 body.editor-open #app-main {
-  padding-top: 0;
-  /* Same gutter as the left and right edges (the #app-main side
-     padding), so the filmstrip rail sits as far from the bottom of
-     the screen as from the sides. */
-  padding-bottom: clamp(16px, 4vw, 28px);
-}
-
-/* Both modes fill the viewport: the work area grows and the filmstrip
-   sits at the same bottom position. Content taller than the viewport
-   (look mode on small phones) still scrolls; min-height stays auto so
-   the view is never shorter than its content. */
-#view-editor { min-width: 0; flex: 1 0 auto; }
-
-/* Top toolbar stays pinned while the content below scrolls under it.
-   Solid background, no blur (see the header notes above). */
-#view-editor > .view-toolbar:first-child {
-  position: sticky;
-  top: 0;
-  z-index: 6;
-  background: var(--canvas);
-  padding-top: calc(10px + var(--safe-top));
-}
-
-/* Frame mode (class toggled from pageEditor.js): bound to the
-   visible viewport so the corner editor letterboxes the photo in
-   the leftover space without scrolling. Tighter gaps hand the
-   reclaimed room to the stage. */
-#view-editor.in-frame {
-  flex: 1 1 0%;
-  min-height: 0;
-  gap: 12px;
-}
-#view-editor:not(.in-frame) #look-pane { flex: 1 0 auto; }
-
-.pane {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-width: 0;
-}
-/* The pane is bounded by the view, never by its content. min-height
-   must be 0 (not auto): the corner-editor canvas takes its size from
-   #frame-stage, so its intrinsic aspect ratio would otherwise floor
-   the pane at the stage width – on desktop that grows the stage into
-   a square taller than the viewport and pushes the action row off
-   screen. The action row stays at full height via flex: none, so
-   only the stage ever shrinks. */
-#view-editor.in-frame #frame-pane {
-  flex: 1 1 0%;
-  min-height: 0;
-  gap: 12px;
-}
-#view-editor.in-frame .crop-actions { flex: none; }
-/* In frame mode the filmstrip is a normal flow item below the action
-   row, never a sticky overlay on top of the buttons. */
-#view-editor.in-frame .page-filmstrip {
-  flex: none;
-  margin-top: 0;
-}
-
-/* Frame / Look mode switch: a segmented control on a sunken track,
-   the selected segment is the solid ink block. Lives in the top
-   toolbar between Back and Done. Auto margins center it whenever
-   the row wraps and the switch lands on its own line. */
-.mode-switch {
-  margin-inline: auto;
-  display: inline-flex;
-  padding: 3px;
-  gap: 3px;
-  border-radius: var(--r-md);
-  background: var(--sunken);
+  padding: 0;
+  max-width: none;
+  margin: 0;
+  background: var(--studio-bg);
+  color: var(--studio-text);
   overflow: hidden;
+}
+#view-editor {
+  min-width: 0;
+  flex: 1 1 0%;
+  min-height: 0;
+  gap: 0;
+  background: var(--studio-bg);
+  color: var(--studio-text);
+  overflow: hidden;
+  animation: none;
+}
+#view-editor > .view-toolbar:first-child {
+  position: relative;
+  top: auto;
+  z-index: 6;
+  height: calc(60px + var(--safe-top));
+  min-height: calc(60px + var(--safe-top));
+  padding: var(--safe-top) 16px 0;
+  border-bottom: 1px solid var(--studio-border);
+  background: rgba(17, 18, 21, 0.9);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.editor-topbar__left { display: flex; align-items: center; gap: 10px; min-width: 0; justify-self: start; }
+.studio-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  height: 36px; padding: 0 12px; border-radius: 9px;
+  font-size: 13.5px; font-weight: 550; color: var(--studio-text);
+  border: none; background: transparent; cursor: pointer;
+  transition: background-color var(--transition);
+}
+.studio-btn:hover { background: rgba(255, 255, 255, 0.08); }
+.studio-btn .icon-slot .icon { width: 16px; height: 16px; }
+.studio-btn--confirm { background: #fff; color: #111215; padding: 0 14px; font-weight: 600; justify-self: end; }
+.studio-btn--confirm:hover { background: #e4e4e7; }
+.page-indicator { font-size: 13px; color: var(--studio-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.mode-switch {
+  margin-inline: 0;
+  display: inline-flex;
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-border);
+  padding: 3px;
+  border-radius: 10px;
+  gap: 2px;
+  overflow: visible;
+  justify-self: center;
 }
 .mode-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 6px 16px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--ink-2);
-  font: inherit;
-  font-weight: 600;
-  letter-spacing: -0.005em;
-  cursor: pointer;
-  touch-action: manipulation;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 30px; min-height: 30px; padding: 0 14px; border-radius: 7px;
+  font-size: 13px; font-weight: 550; color: var(--studio-muted);
+  border: none; background: transparent; cursor: pointer;
+  transition: background-color var(--transition), color var(--transition);
 }
 .mode-btn[aria-selected="true"] {
-  background: var(--ink);
-  color: var(--surface);
-  font-weight: 700;
+  background: var(--studio-elevated);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  font-weight: 550;
 }
+.mode-btn .icon-slot .icon { width: 15px; height: 15px; }
 
-/* Editor toolbar controls: 40px pills instead of the generic 48–52px
-   blocks, so Back, the mode switch and Done sit on one calm line that
-   does not tower over the photo. The switch (3px track + 34px
-   segments) matches this height exactly. */
-#view-editor > .view-toolbar:first-child .btn {
-  min-height: 42px;
-  padding: 8px 16px;
-  border-radius: var(--r-sm);
-}
-#view-editor > .view-toolbar:first-child .btn.btn-done {
-  width: 42px;
-  height: 42px;
-  min-width: 42px;
-  min-height: 42px;
-  border-radius: var(--r-sm);
-}
-#view-editor > .view-toolbar:first-child .btn-done .icon { width: 20px; height: 20px; }
+/* Editor workspace: the top bar sits flush; only the panes
+   below it carry the stage padding (mock: stage 24px). */
+.pane { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#view-editor.in-frame { flex: 1 1 0%; min-height: 0; gap: 0; padding: 0; }
+#view-editor.in-frame #frame-pane { flex: 1 1 0%; min-height: 0; gap: 12px; padding: 24px; }
+#view-editor:not(.in-frame) #look-pane { flex: 1 0 auto; gap: 12px; padding: 24px; }
+#view-editor.in-frame .page-filmstrip { margin-bottom: 24px; }
+#view-editor:not(.in-frame) .page-filmstrip { margin-bottom: 24px; }
 
-/* ---------- filmstrip page switcher ---------- */
-
-/* Small page previews to jump straight to any page. Mobile: a
-   compact sticky horizontal rail at the bottom of the editor (small
-   thumbs so it never crowds the buttons above it). Desktop: the
-   same rail morphs into a fixed vertical strip on the left edge of
-   the screen with much larger thumbs (see the media queries below).
-     In frame mode margin-top: auto sinks it below the stage; the
-     bottom gap comes from the editor's bottom padding (same gutter as
-     the sides).
-
-   Opaque surface, no backdrop-filter: iOS 26 misplaces the blur
-   layer of sticky elements at the top of the scroll container
-   (WebKit bug 298709 family), which smeared a ghost haze over the
-   editor toolbar. */
-.page-filmstrip {
-  position: relative;
-  z-index: 5;
-  display: flex;
-  /* Mixed portrait/landscape thumbs are centered on the rail axis,
-     and centered as a group while they don't fill the rail. With
-     `safe` the centering falls back to flex-start while the thumbs
-     overflow, so every thumb stays reachable by scrolling. */
+/* Bottom tool docks (dark) */
+.crop-actions {
+  display: inline-flex;
   align-items: center;
-  justify-content: safe center;
   gap: 6px;
-  margin-top: auto;
-  /* The rail hugs its thumbs instead of spanning the full width:
-     with few pages it is a narrow pill, and only once the thumbs
-     would outgrow the row does it cap at the viewport and scroll
-     (a fit-content scroll box min-maxes against the available
-     width, never against its own content). */
-  align-self: center;
-  width: fit-content;
-  max-width: 100%;
-  /* Half the previous rail height (109px with 93px thumbs): the
-     thumb long edge plus the rail padding, so the rail keeps a
-     fixed height when a page rotates (the orientation swap stays
-     inside it) while landscape thumbs are centered vertically by
-     align-items. */
-  --strip-long: 48px;
-  --strip-gap: 5px;
-  height: calc(var(--strip-long) + 2 * var(--strip-gap));
-  /* Extra room left and right (and above/below): the rail hugs its
-     thumbs, so without it the first and last document would sit
-     flush against the rounded corners with no card border around
-     the pages at all. */
-  padding: var(--strip-gap) 12px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-md);
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  max-width: none;
+  width: auto;
+  margin: 0 auto;
 }
-
-/* Thumbs keep their page's orientation: portrait slots are long
-   edge / 1.5 tall, landscape ones 48 wide (long edge 48 in both).
-   The per-page DIN A ratio arrives via --frame-aspect; the page
-   itself is letterboxed in with `contain` on the sunken well. */
-.strip-thumb {
-  position: relative;
-  flex: none;
-  width: calc(var(--strip-long, 48px) * 2 / 3);
-  aspect-ratio: var(--frame-aspect, 3 / 4);
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-xs);
-  background: var(--sunken);
-  overflow: hidden;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition: opacity 0.15s ease;
-  opacity: 0.55;
+.crop-actions .btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 38px; min-height: 38px; padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px; font-weight: 550; color: var(--studio-text);
+  line-height: 1.2;
+  background: transparent; border: none; box-shadow: none;
+  transition: background-color var(--transition), color var(--transition);
 }
-/* Landscape pages: a wide frame whose long edge matches the portrait
-   thumb's long edge, so both orientations stay within the rail. */
-.strip-thumb.landscape { width: var(--strip-long, 48px); }
-/* The previews stay flat: no lifting on hover, no press-in on click –
-   the rail reads as one calm row instead of a set of bouncing tiles. */
-.strip-thumb:hover { opacity: 1; }
-.strip-thumb:active { opacity: 1; }
-/* current page: full opacity + an ink ring drawn as an outline so it
-   never changes the thumb's box */
-.strip-thumb.current {
-  opacity: 1;
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-/* The two image layers of a thumb are stacked: the base one shows the
-   current thumbnail, the second one fades the new look in over it. */
-.strip-thumb img {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  padding: 3px;
-  box-sizing: border-box;
-}
-/* The upper layer holds the thumbnail that is fading in. */
-.strip-thumb img.thumb-fade {
-  opacity: 0;
-  pointer-events: none;
-}
-/* square page badge, mirroring the home grid */
-.strip-num {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  z-index: 1;
-  width: 15px;
-  height: 15px;
-  display: grid;
-  place-items: center;
-  background: var(--ink);
-  color: var(--surface);
-  border: 0;
-  font-size: 0.5625rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  padding: 0;
-  border-radius: 4px;
-}
+.crop-actions .btn:hover { background: var(--studio-elevated); color: #fff; }
+.crop-actions .btn .icon { width: 15px; height: 15px; color: inherit; }
+.crop-actions .btn span[data-i18n] { display: block; }
+.crop-actions .btn.is-busy { cursor: progress; }
+.crop-actions .btn.is-busy .icon { animation: iconPulse 1.1s ease-in-out infinite; }
+@keyframes iconPulse { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+.tool-divider { width: 1px; height: 22px; background: var(--studio-border); margin: 0 2px; }
 
-/* Narrow phones: icon-only mode buttons keep the toolbar on one
-   row (the labels stay available to assistive tech via aria-label). */
-@media (max-width: 479px) {
-  .view-toolbar .mode-btn { padding: 6px 12px; }
-  .view-toolbar .mode-btn span[data-i18n] { display: none; }
-}
-
-/* Phones: in frame mode the crop stage must not stretch all the way
-   down into the filmstrip zone. Capping its height ends the frame
-   selection higher up; the buttons below it keep clear air. On
-   short viewports the cap never binds (flex shrinking dominates).
-   The frame actions become icon-only too: their labels ("Erneut
-   erkennen", "Auf ganzes Bild") are long and would wrap to two lines,
-   so the wording lives on in the markup for wider screens only. The
-   three icons then sit centered in the panel. */
-@media (max-width: 699px) {
-  #view-editor.in-frame #frame-stage { max-height: 62vh; }
-  .crop-actions { padding: 8px 4px; }
-  .crop-actions .btn { min-width: 0; padding: 8px 4px; }
-  .crop-actions .btn span[data-i18n] { display: none; }
-}
-
-/* Desktop: the page sidebar (below) replaces the filmstrip. */
-@media (min-width: 700px) {
-  .page-filmstrip { display: none; }
-}
-
-/* ---------- desktop page sidebar ---------- */
-
-:root { --sidebar-w: 232px; }
-
-/* Phones: no sidebar; the editor keeps its bottom filmstrip. */
-.page-sidebar { display: none; }
-
-/* Desktop: fixed left column with the scanned documents, shown in
-   the edit mode ONLY. Home and export run full width again, so the
-   header and main area shift right of the rail just while editing
-   (toolbars start at the left edge of the content area instead of
-   floating in a centered column). The rail is the desktop stand-in
-   for the editor's bottom filmstrip – the phone rail stays.
-
-   Block flow, NOT grid: a grid item whose width comes from a 1fr
-   track has no definite width while its auto row is sized, so the
-   thumb's aspect-ratio height is invisible to the row and the
-   previews end up on top of each other. In block flow the thumb's
-   100% width resolves against the rail's definite content box, so
-   every preview takes its real place and keeps its proportions. */
-@media (min-width: 700px) {
-  body.editor-open .page-sidebar {
-    display: block;
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 6;
-    width: var(--sidebar-w);
-    padding: 16px 12px calc(16px + var(--safe-bottom)) calc(12px + env(safe-area-inset-left, 0px));
-    overflow-x: hidden;
-    overflow-y: auto;
-    scrollbar-width: thin;
-    background: var(--canvas);
-    border-right: 1px solid var(--rule);
-  }
-  /* One preview per line: every page gets the full rail width, so
-     mixed orientations stack cleanly instead of pairing up. */
-  body.editor-open .page-sidebar .strip-thumb {
-    display: block;
-    width: 100%;
-    margin-bottom: 12px;
-    opacity: 1;
-    border-radius: var(--r-sm);
-    background: var(--surface);
-    border: 1px solid var(--rule);
-  }
-  body.editor-open #app-header,
-  body.editor-open #app-main {
-    margin-left: var(--sidebar-w);
-  }
-  body.editor-open #app-main {
-    width: auto;
-    max-width: none;
-    margin-right: 0;
-    margin-left: var(--sidebar-w);
-  }
-}
-
-/* ---------- crop stage ---------- */
-
+/* Frame / look stage: rounded dark wells */
 .crop-stage {
   position: relative;
   width: 100%;
   flex: 1 1 0%;
   min-height: 0;
-  background: var(--stage);
-  border: 0;
-  border-radius: var(--r-lg);
-  /* A hairline of light defines the edge of the dark well against a
-     dark canvas; in light mode it is invisible on the black stage. */
-  box-shadow: inset 0 0 0 1px var(--stage-edge);
+  background: #23252a;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   overflow: hidden;
   touch-action: none;
 }
 #crop-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 
-/* ---------- look mode ---------- */
-
 .edit-preview-wrap {
   position: relative;
   flex: 1 0 auto;
-  background: var(--stage);
-  border: 0;
-  border-radius: var(--r-lg);
-  box-shadow: inset 0 0 0 1px var(--stage-edge);
+  background: #23252a;
+  border-radius: 10px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   min-height: 200px;
   overflow: hidden;
-  /* Pinch and drag are handled by pageEditor.js, not the browser. */
   touch-action: none;
 }
-/* Both preview canvases share one stack, so the zoom transform moves
-   both: the incoming frame fades in over the current one. */
-.edit-preview-stack {
-  position: absolute;
-  inset: 0;
-  transform-origin: center center;
-}
-/* The canvas fills the well and is letterboxed inside it (object-fit),
-   so the display box stays fixed while the zoom transform scales it. */
-#edit-preview,
-#edit-preview-next {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-/* The upper canvas holds the frame that is fading in. */
-#edit-preview-next {
-  opacity: 0;
-  pointer-events: none;
-}
-/* Zoom buttons: desktop only. Phones zoom with pinch. */
-.zoom-controls {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  z-index: 2;
-  display: none;
-  gap: 6px;
-}
+.edit-preview-stack { position: absolute; inset: 0; transform-origin: center center; }
+#edit-preview, #edit-preview-next { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#edit-preview-next { opacity: 0; pointer-events: none; }
+.zoom-controls { position: absolute; right: 12px; bottom: 12px; z-index: 2; display: none; gap: 6px; }
 .zoom-controls .btn {
-  min-width: 40px;
-  min-height: 40px;
-  padding: 0;
-  background: var(--surface);
-  border-radius: var(--r-sm);
+  min-width: 40px; min-height: 40px; padding: 0;
+  background: var(--studio-surface); color: var(--studio-text);
+  border: 1px solid var(--studio-border); border-radius: 10px; box-shadow: none;
+}
+.zoom-controls .btn:hover { background: var(--studio-elevated); }
+@media (min-width: 700px) { .zoom-controls { display: flex; } }
+
+.chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { min-height: 38px; padding: 0 14px; border-radius: 10px; font-weight: 550; }
+.chip:hover { background: var(--studio-elevated); border-color: transparent; }
+.chip:active { transform: scale(0.97); }
+.chip[aria-pressed="true"] { background: var(--studio-elevated); color: #fff; font-weight: 550; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.filter-actions { display: inline-flex; }
+.filter-actions .chip .icon { width: 15px; height: 15px; color: inherit; }
+.filter-actions .chip span:not(.icon-slot) { display: block; }
+.btn.btn-icon { padding: 10px; min-width: 48px; border-radius: var(--radius-sm); }
+
+/* ---------- filmstrip + sidebar rails (dark) ---------- */
+
+.page-filmstrip {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  gap: 6px;
+  margin-top: auto;
+  align-self: center;
+  width: fit-content;
+  max-width: 100%;
+  --strip-long: 48px;
+  --strip-gap: 5px;
+  height: calc(var(--strip-long) + 2 * var(--strip-gap));
+  padding: var(--strip-gap) 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.page-filmstrip::-webkit-scrollbar { display: none; }
+.strip-thumb {
+  position: relative;
+  flex: none;
+  width: calc(var(--strip-long, 48px) * 2 / 3);
+  aspect-ratio: var(--frame-aspect, 3 / 4);
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity var(--transition), border-color var(--transition), transform var(--transition);
+  opacity: 0.58;
+}
+.strip-thumb.landscape { width: var(--strip-long, 48px); }
+.strip-thumb:hover { opacity: 0.9; }
+.strip-thumb:active { opacity: 1; }
+.strip-thumb.current {
+  opacity: 1;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+  outline: none;
+}
+.strip-thumb img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; padding: 3px; box-sizing: border-box; }
+.strip-thumb img.thumb-fade { opacity: 0; pointer-events: none; }
+.strip-num {
+  position: absolute; bottom: 4px; left: 4px; z-index: 1;
+  min-width: 18px; height: 16px; padding: 1px 5px;
+  display: grid; place-items: center;
+  background: rgba(17, 18, 21, 0.8); color: #fff;
+  font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1;
+  border-radius: 4px;
+}
+
+.page-sidebar { display: none; }
+@media (min-width: 700px) {
+  .page-filmstrip { display: none; }
 }
 @media (min-width: 700px) {
-  .zoom-controls { display: flex; }
+  :root { --sidebar-w: 104px; }
+  body.editor-open .page-sidebar {
+    display: flex; flex-direction: column; gap: 12px;
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 6;
+    width: var(--sidebar-w);
+    padding: 14px 12px calc(14px + var(--safe-bottom)) calc(12px + env(safe-area-inset-left, 0px));
+    overflow-x: hidden; overflow-y: auto; scrollbar-width: thin;
+    background: #14161a;
+    border-right: 1px solid var(--studio-border);
+  }
+  body.editor-open .page-sidebar .strip-thumb { display: block; width: 100%; margin-bottom: 0; opacity: 0.58; }
+  body.editor-open .page-sidebar .strip-thumb.current { opacity: 1; }
+  body.editor-open #app-header, body.editor-open #app-main { margin-left: var(--sidebar-w); }
+  body.editor-open #app-main { width: auto; max-width: none; }
 }
-.chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
-
-.chip {
-  min-height: 48px;
-  padding: 12px 20px;
-  border-radius: var(--r-md);
-  font-weight: 600;
-  letter-spacing: -0.005em;
+@media (min-width: 700px) {
+  #view-editor.in-frame #frame-pane { padding: 24px; }
 }
-.chip:hover { background: var(--surface-2); border-color: var(--rule-strong); }
-.chip:active { transform: scale(0.97); }
-.chip[aria-pressed="true"] {
-  background: var(--surface-2);
-  color: var(--ink);
-  font-weight: 700;
-  border-color: transparent;
+
+/* ---------- export (mock §6) ---------- */
+
+.export-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.export-toolbar .toolbar-title { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
+.export-layout { display: grid; grid-template-columns: 280px 1fr; gap: 24px; align-items: start; }
+
+.summary-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  box-shadow: var(--shadow-sm);
 }
-.filter-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.filter-actions .chip .icon { width: 26px; height: 26px; color: var(--ink); }
-.filter-actions .chip span:not(.icon-slot) { display: block; }
-
-/* square icon-only action button (zoom controls) */
-.btn.btn-icon { padding: 10px; min-width: 48px; border-radius: var(--r-sm); }
-
-/* ---------- export ---------- */
+.summary-stack {
+  position: relative;
+  height: 180px;
+  background: var(--bg-mat);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.summary-sheet {
+  position: absolute;
+  width: 100px; height: 134px;
+  background: #fff;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  padding: 6px;
+}
+.summary-sheet--back2 { transform: translate(-18px, 6px) rotate(-6deg); opacity: 0.7; }
+.summary-sheet--back1 { transform: translate(14px, 4px) rotate(5deg); opacity: 0.85; }
+.summary-sheet--front { transform: translate(0, 0); z-index: 2; }
+.summary-card__title { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+.summary-card__meta { font-size: 13px; color: var(--text-secondary); line-height: 1.45; margin: 0; }
 
 .export-options {
-  display: flex;
-  flex-direction: column;
-  padding: 4px 20px;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--r-lg);
+  display: flex; flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  padding: 0;
 }
 .option-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: flex; align-items: center; justify-content: space-between;
   gap: 16px;
-  padding: 14px 0;
-  /* Rows must be able to shrink inside the view; the filename
-     field's intrinsic width (default `size`) would otherwise be
-     wider than the screen on phones. */
+  padding: 18px 22px;
   min-width: 0;
 }
-.option-row + .option-row { border-top: 1px solid var(--rule-soft); }
-.option-row:first-child { padding-top: 14px; }
-.option-row:last-child { padding-bottom: 14px; }
-/* Setting labels: micro-labels, tracked out, muted – the value
-   carries the weight. */
-.option-row label,
-.option-row .option-label {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-  min-width: 0;
-}
+.option-row + .option-row { border-top: 1px solid var(--border-subtle); }
+.option-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.option-label { font-size: 14px; font-weight: 600; color: var(--text-primary); letter-spacing: 0; text-transform: none; }
+.option-desc { font-size: 12.5px; color: var(--text-muted); }
 
-.option-row select,
-.option-row input[type="text"] {
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: var(--sunken);
-  color: var(--ink);
+.option-row select, .option-row input[type="text"] {
+  min-height: 38px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
   font: inherit;
-  font-weight: 600;
-  /* May shrink below the intrinsic form-field width; cap so the
-     control never pushes its row past the screen edge. */
-  min-width: 0;
-  max-width: 60%;
-}
-.option-row select {
-  -webkit-appearance: none;
-  appearance: none;
-  padding-right: 36px;
-  background-image: var(--select-chevron);
-  background-repeat: no-repeat;
-  background-position: right 14px center;
-  /* When a narrow screen squeezes the control, clip the text
-     instead of running it into the arrow. */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The filename field can use a wider share than the selects; it is
-   the widest control and its value fits once the row can flex. The
-   file-extension suffix (".pdf" or ".jpg", depending on the format)
-   sits OUTSIDE the input box (next to it), so it is clear that only
-   the name – not the file extension – is typed. */
-.filename-field {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  max-width: 70%;
-}
-.filename-field #opt-filename {
-  flex: 1 1 auto;
+  font-size: 14px;
+  font-weight: 500;
   min-width: 0;
   max-width: none;
+  transition: border-color var(--transition);
 }
+.option-row select:focus, .option-row input[type="text"]:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.option-row select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  cursor: pointer;
+}
+.select-wrap { position: relative; display: inline-flex; align-items: center; }
+.filename-field {
+  display: flex; align-items: center;
+  height: 38px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  overflow: hidden;
+  max-width: 260px;
+  width: 100%;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+.filename-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.filename-field #opt-filename {
+  border: none; outline: none; background: transparent;
+  padding: 0 10px 0 12px;
+  font-size: 14px; font-weight: 500;
+  width: 100%; min-width: 0; height: 100%;
+  box-shadow: none;
+}
+.filename-field #opt-filename:focus { outline: none; box-shadow: none; border: none; }
 .filename-suffix {
+  height: 100%;
+  display: inline-flex; align-items: center;
+  padding: 0 12px;
+  background: var(--bg-subtle);
+  border-left: 1px solid var(--border-subtle);
+  font-size: 13px; font-weight: 600; color: var(--text-secondary);
+  user-select: none;
   flex: none;
-  color: var(--muted);
-  font-weight: 600;
-  font-size: 0.9375rem;
 }
 
-/* OCR checkbox as pill toggle */
 .option-row input[type="checkbox"] {
-  -webkit-appearance: none;
   appearance: none;
+  -webkit-appearance: none;
   flex: none;
-  width: 50px;
-  height: 28px;
-  border: 0;
-  border-radius: var(--r-pill);
-  background: var(--sunken);
+  width: 46px; height: 26px;
+  border: 0; border-radius: var(--radius-pill);
+  background: #d4d4d8;
   position: relative;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--transition);
   margin: 0;
 }
 .option-row input[type="checkbox"]::before {
   content: "";
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
+  width: 20px; height: 20px;
+  left: 3px; top: 3px;
+  background: #fff;
   border-radius: 50%;
-  background: var(--ink);
-  transition: transform 0.15s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform var(--transition);
 }
 .option-row input[type="checkbox"]:checked { background: var(--ink); }
-.option-row input[type="checkbox"]:checked::before {
-  transform: translateX(22px);
-  background: var(--surface);
-}
+.option-row input[type="checkbox"]:checked::before { transform: translateX(20px); }
 
-/* Format choice (PDF / images): segmented control on a sunken
-   track, the selected segment is the solid ink block – the same
-   language as the editor's frame/look switch. */
 .format-switch {
   display: inline-flex;
-  flex: none;
+  background: var(--bg-subtle);
   padding: 3px;
-  gap: 3px;
-  border-radius: var(--r-md);
-  background: var(--sunken);
-  overflow: hidden;
+  border-radius: 10px;
+  gap: 2px;
 }
 .format-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 18px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--ink-2);
-  font: inherit;
-  font-weight: 600;
-  letter-spacing: -0.005em;
-  cursor: pointer;
-  touch-action: manipulation;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 32px; min-height: 32px; padding: 0 14px; border-radius: 8px;
+  font-size: 13.5px; font-weight: 550; color: var(--text-secondary);
+  border: none; background: transparent; cursor: pointer;
+  transition: background-color var(--transition), color var(--transition), box-shadow var(--transition);
 }
-.format-btn[aria-checked="true"] {
-  background: var(--ink);
-  color: var(--surface);
-  font-weight: 700;
-}
+.format-btn[aria-checked="true"] { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-xs); font-weight: 550; }
+.format-btn .icon-slot .icon { width: 14px; height: 14px; }
 
-/* Note below the options, shown for the image format only. */
-.format-hint {
-  padding: 0 20px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
+.format-hint { padding: 0 22px; margin: -6px 0 12px; color: var(--text-muted); font-size: 12.5px; line-height: 1.45; }
 
-.export-progress { display: flex; flex-direction: column; gap: 10px; }
-.progress-bar {
-  height: 6px;
-  border-radius: var(--r-pill);
-  background: var(--sunken);
-  overflow: hidden;
-}
-#export-progress-fill {
-  height: 100%;
-  width: 0%;
-  background: var(--ink);
-  transition: width 0.2s;
-}
-#export-progress-text {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-/* Export: the primary action is the last thing in the view; on phones
-   it is pinned to the bottom like the home footer. */
-#btn-export-start { width: 100%; }
+.export-progress { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.progress-bar { height: 6px; border-radius: var(--radius-pill); background: var(--bg-subtle); overflow: hidden; }
+#export-progress-fill { height: 100%; width: 0%; background: var(--ink); transition: width 0.2s; }
+#export-progress-text { margin: 0; color: var(--text-secondary); font-size: 0.875rem; font-weight: 600; }
+#btn-export-start { width: 100%; margin-top: 18px; }
 
 /* ---------- banners, toast, overlays ---------- */
 
 .banner {
-  position: fixed;
-  left: 16px;
-  right: 16px;
-  bottom: calc(16px + var(--safe-bottom));
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  background: var(--surface);
-  border: 1px solid var(--rule-strong);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-float);
-  padding: 12px 14px 12px 18px;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  position: fixed; left: 16px; right: 16px; bottom: calc(16px + var(--safe-bottom));
+  z-index: 40; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap;
+  background: var(--bg-surface); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+  padding: 12px 14px 12px 18px; font-size: 0.9375rem; font-weight: 600;
 }
 .banner > div { display: flex; gap: 8px; }
-.banner .btn { min-height: 42px; padding: 8px 16px; border-radius: var(--r-sm); }
+.banner .btn { height: 36px; min-height: 36px; padding: 0 14px; border-radius: 8px; }
 
-/* Plain toasts: a hugging centered pill; long text wraps across
-   its full width instead of being squeezed beside anything.
-   The left:0/right:0 + fit-content pattern is required: with
-   left:50% the shrink-to-fit width would only "see" half the
-   viewport and collapse long messages into a skinny column. */
 .toast {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(24px + var(--safe-bottom));
-  margin-inline: auto;
-  width: fit-content;
-  z-index: 50;
-  display: block;
-  background: var(--ink);
-  color: var(--surface);
-  border: 0;
-  padding: 12px 20px;
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow-float);
+  position: fixed; left: 0; right: 0; bottom: calc(24px + var(--safe-bottom));
+  margin-inline: auto; width: fit-content; z-index: 50; display: block;
+  background: var(--ink); color: #fff; border: 0;
+  padding: 12px 20px; border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
   max-width: calc(100vw - 32px);
-  text-align: center;
-  font-weight: 600;
-  font-size: 0.9375rem;
+  text-align: center; font-weight: 600; font-size: 0.9375rem;
   overflow-wrap: break-word;
 }
-
-/* On phones the home view keeps a floating export bar in the bottom
-   corner and the editor keeps its filmstrip rail there: the toast
-   steps above both so it never covers them. */
-@media (max-width: 699px) {
+@media (max-width: 768px) {
   body:has(#view-home:not(.hidden)) .toast,
-  body:has(#view-editor:not(.hidden)) .toast {
-    bottom: calc(104px + var(--safe-bottom));
-  }
+  body:has(#view-editor:not(.hidden)) .toast { bottom: calc(104px + var(--safe-bottom)); }
 }
-
-/* Toast with an action button (page deleted + undo, …): on phones
-   it becomes a full-width card so the action wraps to its own roomy
-   row instead of squeezing the message into short, cramped lines;
-   definite side offsets also avoid intrinsic hugging pitfalls. */
 .toast-action {
-  left: 16px;
-  right: 16px;
-  transform: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  border-radius: var(--r-lg);
-  padding: 12px 12px 12px 18px;
-  text-align: left;
+  left: 16px; right: 16px; transform: none;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 10px 14px;
+  border-radius: var(--radius-lg); padding: 12px 12px 12px 18px; text-align: left;
 }
 .toast-action .toast-btn {
-  flex: none;
-  margin-left: auto;
-  min-height: 38px;
-  padding: 6px 16px;
-  background: var(--surface);
-  color: var(--ink);
-  border-color: var(--surface);
-  border-radius: var(--r-sm);
+  flex: none; margin-left: auto; height: 38px; min-height: 38px; padding: 0 16px;
+  background: #fff; color: var(--ink); border-color: #fff; border-radius: 8px;
 }
-.toast-action .toast-btn:hover { background: var(--surface-2); border-color: var(--surface); }
-
-/* Desktop: back to the compact single-row pill. */
+.toast-action .toast-btn:hover { background: #fafaf9; }
 @media (min-width: 700px) {
   .toast-action {
-    left: 0;
-    right: 0;
-    margin-inline: auto;
-    width: fit-content;
-    flex-wrap: nowrap;
-    gap: 12px;
-    border-radius: var(--r-md);
-    padding: 8px 8px 8px 20px;
-    max-width: min(560px, calc(100vw - 32px));
+    left: 0; right: 0; margin-inline: auto; width: fit-content;
+    flex-wrap: nowrap; gap: 12px; border-radius: var(--radius-md);
+    padding: 8px 8px 8px 20px; max-width: min(560px, calc(100vw - 32px));
   }
 }
 
 .busy-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  /* Dim only, no backdrop-filter: iOS 26 can keep painting a
-     backdrop-filter layer after the element hides, smearing a ghost
-     blur over whatever view comes next (WebKit bug 298709 family).
-     A near-opaque dim does the same job without the ghost risk. */
-  background: color-mix(in srgb, var(--canvas) 94%, transparent);
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: rgba(245, 245, 243, 0.94);
 }
+body.editor-open .busy-overlay { background: rgba(17, 18, 21, 0.94); color: var(--studio-text); }
 .busy-overlay p { margin: 0; font-weight: 700; }
-
 .spinner {
-  width: 44px;
-  height: 44px;
-  border: 3px solid var(--sunken);
+  width: 44px; height: 44px;
+  border: 3px solid var(--bg-subtle);
   border-top-color: var(--ink);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------- desktop refinements ---------- */
+/* ---------- responsive (mock §7, <=768px) ---------- */
 
-@media (min-width: 700px) {
-  .page-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-  #app-main { max-width: 1280px; padding-top: 32px; }
-  #app-header { padding-left: max(28px, calc((100vw - 1280px) / 2)); padding-right: max(28px, calc((100vw - 1280px) / 2)); }
-  #app-title { font-family: Georgia, "Times New Roman", serif; font-size: 1.75rem; font-weight: 400; letter-spacing: 0.025em; text-transform: uppercase; }
+@media (max-width: 768px) {
+  #app-header .app-header__inner { padding: 12px 16px; }
+  .header-actions { display: none; }
+  #app-main { padding: 20px 16px 104px; }
+  .section-hint { display: none; }
+  .page-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .page-card__preview { padding: 10px; }
+  .page-card__footer { padding: 8px 8px 8px 10px; }
+  .page-card__tag { display: none; }
+  .add-card { min-height: 200px; padding: 16px; }
+
+  #view-home { padding-bottom: 0; }
+  #view-home .mobile-dock {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: rgba(245, 245, 243, 0.92);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border-subtle);
+  }
+  .mobile-dock .btn { width: 100%; height: 46px; min-height: 46px; }
+
+  /* Editor mobile */
+  .page-indicator { display: none; }
+  #view-editor.in-frame { padding: 0; }
+  #view-editor.in-frame #frame-pane, #view-editor:not(.in-frame) #look-pane { padding: 14px; }
+  #view-editor.in-frame .page-filmstrip, #view-editor:not(.in-frame) .page-filmstrip { margin-bottom: 14px; }
+  .crop-actions { width: 100%; justify-content: space-around; padding: 6px; }
+  .crop-actions .btn { flex: 1; justify-content: center; padding: 0 8px; font-size: 12.5px; }
+  .tool-divider { display: none; }
+
+  /* Export mobile */
+  .export-layout { grid-template-columns: 1fr; gap: 16px; }
+  .summary-card { display: flex; align-items: center; gap: 14px; padding: 14px; }
+  .summary-stack { width: 68px; height: 76px; margin-bottom: 0; flex-shrink: 0; }
+  .summary-sheet { width: 42px; height: 56px; }
+  .option-row { flex-direction: column; align-items: stretch; gap: 10px; padding: 16px; }
+  .option-row > .switch-row-inline { flex-direction: row; align-items: center; }
+  .filename-field { max-width: 100%; }
+  .option-row select { width: 100%; }
 }
 
-@media (max-width: 480px) {
-  #app-logo { width: 48px; height: 48px; padding: 4px; }
-  .import-card { padding-bottom: 24px; }
-  .section-head { padding-bottom: 12px; }
-  .page-counter { font-size: 1rem; }
+@media (max-width: 479px) {
+  .brand__subtitle { display: none; }
+  .tool-divider { display: none; }
 }
-
-/* ---------- motion preferences ---------- */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

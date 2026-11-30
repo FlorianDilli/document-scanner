@@ -12,7 +12,7 @@
 //   * The cache name is versioned; old caches are
 //     deleted on activate.
 
-const CACHE = 'scanner-v42';
+const CACHE = 'scanner-v43';
 
 // App shell + small vendor files (precached at install).
 const PRECACHE = [
@@ -38,6 +38,7 @@ const PRECACHE = [
   './js/views/home.js',
   './js/views/pageEditor.js',
   './js/views/export.js',
+  './js/views/sidebar.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

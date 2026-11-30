@@ -75,8 +75,13 @@ function fullImageCorners(width, height) {
 const DRAG_THRESHOLD = 6; // px of movement before a touch becomes a drag
 const DRAG_SCROLL_AREA = 70; // px band at the viewport edge that auto-scrolls
 const DRAG_SCROLL_STEP = 14; // px per pointermove inside the band
-const GRID_GAP = 16; // must match the .page-grid gap
 const DRAG_ROW_TOL = 8; // px: card tops closer than this share a row
+// The .page-grid gap is 20px (12px on phones); read it live so the
+// drag slot math always matches the layout.
+function gridGap(grid) {
+  const gap = parseFloat(getComputedStyle(grid).gap) || 16;
+  return Number.isFinite(gap) && gap > 0 ? gap : 16;
+}
 
 let drag = null;
 // { grid, card, id, fromIndex, curIndex, moved, grabOffsetX, grabOffsetY,
@@ -103,8 +108,9 @@ const prefersReducedMotion = () =>
 function desiredIndex(grid, x, y) {
   const g = grid.getBoundingClientRect();
   const cell = grid.firstElementChild.getBoundingClientRect();
-  const cols = Math.max(1, Math.round((g.width + GRID_GAP) / (cell.width + GRID_GAP)));
-  const col = Math.floor((x - g.left + GRID_GAP / 2) / (cell.width + GRID_GAP));
+  const gap = gridGap(grid);
+  const cols = Math.max(1, Math.round((g.width + gap) / (cell.width + gap)));
+  const col = Math.floor((x - g.left + gap / 2) / (cell.width + gap));
 
   // Row bands in grid coordinates (layout offsets, transform-free).
   const rows = []; // { top, bottom }
@@ -357,20 +363,33 @@ function render(pages) {
       }`
     );
 
+    const preview = document.createElement('div');
+    preview.className = 'page-card__preview';
+    card.appendChild(preview);
+
     const num = document.createElement('span');
     num.className = 'page-num';
     num.textContent = String(index + 1);
-    card.appendChild(num);
+    preview.appendChild(num);
 
     // Frame hint when auto-detection failed for this page.
     if (page.detected === false) {
-      card.appendChild(makeFrameBadge());
+      preview.appendChild(makeFrameBadge());
     }
 
     const img = document.createElement('img');
     img.alt = '';
     img.style.aspectRatio = String(Math.round(aspect * 1000) / 1000);
-    card.appendChild(img);
+    preview.appendChild(img);
+
+    // Hover overlay ("Bearbeiten") like the design mock.
+    const overlay = document.createElement('div');
+    overlay.className = 'page-card__edit-overlay';
+    const chip = document.createElement('span');
+    chip.className = 'page-card__edit-chip';
+    chip.textContent = ctx.t('editPage');
+    overlay.appendChild(chip);
+    preview.appendChild(overlay);
 
     // Thumbnail: reuse the cached object URL while the page's
     // pipeline state is unchanged; otherwise regenerate (async)
@@ -438,10 +457,40 @@ function render(pages) {
 
     tools.appendChild(handle);
     tools.appendChild(delBtn);
-    card.appendChild(tools);
+
+    const footer = document.createElement('div');
+    footer.className = 'page-card__footer';
+    const meta = document.createElement('div');
+    meta.className = 'page-card__meta';
+    const label = document.createElement('span');
+    label.className = 'page-card__label';
+    label.textContent = ctx.t('pageLabel', { i: index + 1 });
+    const tag = document.createElement('span');
+    tag.className = 'page-card__tag';
+    tag.textContent = page.filter === 'document' ? ctx.t('pageTagDocument') : ctx.t('pageTagPhoto');
+    meta.append(label, tag);
+    footer.append(meta, tools);
+    card.appendChild(footer);
 
     grid.appendChild(card);
   });
+
+  // Quick-add tile at the end of the grid (design mock).
+  const addCard = document.createElement('button');
+  addCard.type = 'button';
+  addCard.className = 'add-card';
+  const addIcon = document.createElement('span');
+  addIcon.className = 'add-card__icon';
+  addIcon.appendChild(ic('plus', 22));
+  const addTitle = document.createElement('span');
+  addTitle.className = 'add-card__title';
+  addTitle.textContent = ctx.t('addPageTitle');
+  const addSub = document.createElement('span');
+  addSub.className = 'add-card__sub';
+  addSub.textContent = ctx.t('addPageSub');
+  addCard.append(addIcon, addTitle, addSub);
+  addCard.addEventListener('click', triggerImport);
+  grid.appendChild(addCard);
 
   if (focusPageId) {
     const handle = grid.querySelector(
@@ -538,18 +587,24 @@ async function importFiles(files) {
   ctx.navigate('editor', { pageId: newPages[0].id, mode: 'frame' });
 }
 
+function triggerImport() {
+  ctx.pickFromGallery().then(importFiles).catch((err) => {
+    console.error(err);
+    ctx.toast(ctx.t('errGeneric'));
+  });
+}
+
 // ---------- init ----------
 
 export function init(context) {
   ctx = context;
 
-  document.getElementById('btn-import').addEventListener('click', () => {
-    ctx.pickFromGallery().then(importFiles).catch((err) => {
-      console.error(err);
-      ctx.toast(ctx.t('errGeneric'));
-    });
-  });
+  document.getElementById('btn-import').addEventListener('click', triggerImport);
+  document.getElementById('btn-import-dock')?.addEventListener('click', triggerImport);
   document.getElementById('btn-export').addEventListener('click', () => {
+    ctx.navigate('export');
+  });
+  document.getElementById('btn-export-dock')?.addEventListener('click', () => {
     ctx.navigate('export');
   });
 
