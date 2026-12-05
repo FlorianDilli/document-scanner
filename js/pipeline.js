@@ -130,10 +130,10 @@ export async function renderProcessed(page, canvas) {
   return canvas;
 }
 
-// Fast preview: the same pipeline (warp -> rotate -> filter)
-// but on a downscaled copy (long edge ~maxEdge px) so filter
-// switching feels instant. The full-resolution result is
-// computed by getProcessed() at export time.
+// Preview: the same pipeline (warp -> rotate -> filter) on a
+// copy downscaled to long edge ~maxEdge px. Thumbnails pass a
+// small edge; the editor preview passes a huge one, which
+// keeps the full (worker-capped) resolution.
 export async function renderPreview(page, canvas, maxEdge = 800) {
   const origData = await blobToImageData(page.blob);
   const longEdge = Math.max(origData.width, origData.height);

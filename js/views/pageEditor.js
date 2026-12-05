@@ -31,10 +31,10 @@ const FILTERS = [
   { id: 'document', key: 'filterDocument', icon: 'doc' },
 ];
 
-// Preview resolution: render at the size the canvas is actually
-// displayed at (device pixels) so filter effects read clearly.
-const PREVIEW_MIN_EDGE = 800;
-const PREVIEW_MAX_EDGE = 2400;
+// Preview at original resolution: the long edge of the working
+// image (the cv-worker internally caps the warped output at
+// 3508 px, so that is the highest the processed image can be).
+const PREVIEW_MAX_EDGE = 10000;
 
 let ctx = null;
 let editor = null;
@@ -76,13 +76,10 @@ let turnRefreshTimer = null;
 // ---------- look mode: preview ----------
 
 function previewMaxEdge() {
-  const wrap = document.getElementById('edit-preview-wrap');
-  const dpr = Math.max(1, window.devicePixelRatio || 1);
-  const availW = Math.max(1, wrap.clientWidth);
-  const availH = Math.max(1, wrap.clientHeight);
-  // Zoomed-in previews are rendered sharper (the CSS zoom only scales).
-  const edge = Math.ceil(Math.max(availW, availH) * dpr * zoom);
-  return Math.max(PREVIEW_MIN_EDGE, Math.min(edge, PREVIEW_MAX_EDGE));
+  // Original resolution: render without downscaling, so the
+  // preview shows the processed document at full size even
+  // when zoomed in.
+  return PREVIEW_MAX_EDGE;
 }
 
 // ---------- look mode: zoom ----------

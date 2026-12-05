@@ -7,7 +7,7 @@ import { importFile } from '../camera.js';
 import { detectPageCorners, getThumbnail, pageAspect } from '../pipeline.js';
 import { newId } from '../state.js';
 import { ic } from '../icons.js';
-import { deletePage } from '../pageOps.js';
+import { deletePage, deleteAllPages } from '../pageOps.js';
 const FILTER_DEFAULT = 'document'; // recommended default
 // Home cards are up to ~200 CSS px wide (~290 tall for portrait) and
 // shown at 2-3 device px per CSS px on HiDPI: render thumbnails at
@@ -351,6 +351,7 @@ function render(pages) {
   counter.textContent = pageCountText(pages.length);
   document.getElementById('btn-export').disabled = pages.length === 0;
   document.getElementById('btn-export-dock').disabled = pages.length === 0;
+  document.getElementById('btn-delete-all').classList.toggle('hidden', pages.length === 0);
 
   pages.forEach((page, index) => {
     const card = document.createElement('div');
@@ -627,6 +628,11 @@ export function init(context) {
   });
   document.getElementById('btn-export-dock')?.addEventListener('click', () => {
     ctx.navigate('export');
+  });
+  document.getElementById('btn-delete-all').addEventListener('click', async () => {
+    if (!state.getPages().length) return;
+    if (!window.confirm(ctx.t('confirmDeleteAll'))) return;
+    await deleteAllPages(ctx);
   });
 
   state.subscribe(render);

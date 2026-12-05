@@ -75,6 +75,10 @@ export class CornerEditor {
     this.guess = false;      // dashed outline while the frame is an unverified auto-detection
     this.dragIndex = -1;
     this.pointerPos = null;  // display coords of the active pointer
+    this.loupeOffsetX = 0;   // fixed loupe offset for the current drag
+    this.loupeOffsetY = 0;
+    this.loupeX = null;      // smoothed loupe center (null = not dragging)
+    this.loupeY = null;
     this.dpr = window.devicePixelRatio || 1;
     this.turnFrame = null;   // rAF of the running rotation animation
     this.turnTo = null;      // target angle of the running rotation animation
@@ -454,6 +458,20 @@ export class CornerEditor {
     this.dragIndex = idx;
     this.pointerPos = pos;
     this.canvas.setPointerCapture(e.pointerId);
+    // Fix the loupe's offset direction once, for this drag, so the
+    // loupe cannot flip to the other side of the finger (the old
+    // per-frame "correlate with the corner" sign flipped whenever
+    // the pointer crossed the corner, making the loupe jump back
+    // and forth right at the image edges). The loupe sits towards
+    // the stage center – always away from the nearest corner of
+    // the canvas and never under the finger.
+    const rect = this.canvas.getBoundingClientRect();
+    const d = this.toDisplayCoords(this.corners[idx].x, this.corners[idx].y);
+    this.loupeOffsetX = d.x < rect.width / 2 ? LOUPE_OFFSET : -LOUPE_OFFSET;
+    this.loupeOffsetY = d.y < rect.height / 2 ? LOUPE_OFFSET : -LOUPE_OFFSET;
+    const target = this.loupeTarget(rect.width, rect.height);
+    this.loupeX = target.x;
+    this.loupeY = target.y;
     this.draw();
   }
 
@@ -475,6 +493,8 @@ export class CornerEditor {
     if (this.dragIndex === -1) return;
     this.dragIndex = -1;
     this.pointerPos = null;
+    this.loupeX = null;
+    this.loupeY = null;
     try { this.canvas.releasePointerCapture(e.pointerId); } catch (err) { /* already released */ }
     this.draw();
   }
@@ -570,18 +590,103 @@ export class CornerEditor {
     }
   }
 
+  // Loupe center target for the current pointer position, kept
+  // fully inside the canvas.
+  loupeTarget(w, h) {
+    const x = this.pointerPos.x + this.loupeOffsetX;
+    const y = this.pointerPos.y + this.loupeOffsetY;
+    return {
+      x: Math.max(LOUPE_RADIUS, Math.min(w - LOUPE_RADIUS, x)),
+      y: Math.max(LOUPE_RADIUS, Math.min(h - LOUPE_RADIUS, y)),
+    };
+  }
+
+  drawLoupeGuideLines(cx, cy, cornerDisplay, adjDisplays) {
+    const ctx = this.ctx;
+    // Extended document edges through the corner: full lines
+    // along both edges meeting at this corner, continuing past
+    // the corner itself – that continuation is what tells the
+    // user where the edge really is under the fingertip.
+    // High-contrast double stroke (dark halo, white core) so
+    // the lines stay readable on light and dark backgrounds.
+    const lines = [];
+    for (const adj of adjDisplays) {
+      const vx = (adj.x - cornerDisplay.x) * LOUPE_ZOOM;
+      const vy = (adj.y - cornerDisplay.y) * LOUPE_ZOOM;
+      const len = Math.hypot(vx, vy) || 1;
+      const ux = vx / len;
+      const uy = vy / len;
+      lines.push({
+        x1: cx - ux * (LOUPE_RADIUS + 8),
+        y1: cy - uy * (LOUPE_RADIUS + 8),
+        x2: cx + vx,
+        y2: cy + vy,
+      });
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, LOUPE_RADIUS, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.lineCap = 'round';
+    for (const style of [
+      { width: 6, color: 'rgba(0,0,0,0.85)' },
+      { width: 3, color: '#ffffff' },
+    ]) {
+      ctx.lineWidth = style.width;
+      ctx.strokeStyle = style.color;
+      for (const l of lines) {
+        ctx.beginPath();
+        ctx.moveTo(l.x1, l.y1);
+        ctx.lineTo(l.x2, l.y2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    // Corner marker at the exact loupe center.
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawLoupeBorder(cx, cy) {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, LOUPE_RADIUS, 0, Math.PI * 2);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.restore();
+  }
+
   drawLoupe(corner) {
     const ctx = this.ctx;
     const f = this.computeFit();
     const rect = this.canvas.getBoundingClientRect();
     const d = this.toDisplayCoords(corner.x, corner.y);
-    // Loupe center: offset from the finger, away from the
-    // corner, so it never sits under the finger.
-    let cx = this.pointerPos.x + (d.x < this.pointerPos.x ? LOUPE_OFFSET : -LOUPE_OFFSET);
-    let cy = this.pointerPos.y + (d.y < this.pointerPos.y ? LOUPE_OFFSET : -LOUPE_OFFSET);
-    // Keep the loupe fully inside the canvas.
-    cx = Math.max(LOUPE_RADIUS, Math.min(rect.width - LOUPE_RADIUS, cx));
-    cy = Math.max(LOUPE_RADIUS, Math.min(rect.height - LOUPE_RADIUS, cy));
+    // Smoothed loupe center: the target follows the finger with
+    // the fixed offset picked at drag start (never flips sides
+    // mid-drag), and the on-screen position glides towards it,
+    // so canvas-edge clamping cannot make it jump either.
+    const target = this.loupeTarget(rect.width, rect.height);
+    if (this.loupeX === null || this.loupeY === null) {
+      this.loupeX = target.x;
+      this.loupeY = target.y;
+    } else {
+      this.loupeX += (target.x - this.loupeX) * 0.45;
+      this.loupeY += (target.y - this.loupeY) * 0.45;
+    }
+    const cx = this.loupeX;
+    const cy = this.loupeY;
 
     ctx.save();
     // Circle clip.
@@ -605,21 +710,16 @@ export class CornerEditor {
     ctx.drawImage(this.image, 0, 0);
     ctx.restore();
 
-    // Crosshair at the exact corner position.
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, LOUPE_RADIUS, 0, Math.PI * 2);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#fff';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(cx - 12, cy);
-    ctx.lineTo(cx + 12, cy);
-    ctx.moveTo(cx, cy - 12);
-    ctx.lineTo(cx, cy + 12);
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#141414';
-    ctx.stroke();
-    ctx.restore();
+    // Extended document edges + corner marker, then the
+    // high-contrast rim (replaces the old plain crosshair, which
+    // also missed the edge directions and vanished on bright
+    // or dark backgrounds).
+    const idx = this.dragIndex;
+    const adjDisplays = [
+      this.toDisplayCoords(this.corners[(idx + 3) % 4].x, this.corners[(idx + 3) % 4].y),
+      this.toDisplayCoords(this.corners[(idx + 1) % 4].x, this.corners[(idx + 1) % 4].y),
+    ];
+    this.drawLoupeGuideLines(cx, cy, d, adjDisplays);
+    this.drawLoupeBorder(cx, cy);
   }
 }

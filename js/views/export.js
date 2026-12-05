@@ -66,10 +66,42 @@ function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+// Smooth progress: the bar eases towards the target fraction
+// (rAF lerp) instead of jumping between discrete steps, and it
+// never moves backwards.
+let progressTarget = 0;
+let progressShown = 0;
+let progressFrame = null;
+
+function paintProgress() {
+  const fill = document.getElementById('export-progress-fill');
+  if (fill) fill.style.width = `${Math.round(progressShown * 1000) / 10}%`;
+}
+
+function progressLoop() {
+  progressFrame = null;
+  if (Math.abs(progressTarget - progressShown) < 0.002) {
+    progressShown = progressTarget;
+    paintProgress();
+    return;
+  }
+  progressShown += (progressTarget - progressShown) * 0.18;
+  paintProgress();
+  progressFrame = requestAnimationFrame(progressLoop);
+}
+
 function setProgress(current, total, text) {
-  document.getElementById('export-progress-fill').style.width =
-    `${Math.round((current / total) * 100)}%`;
+  const target = total > 0 ? Math.min(1, Math.max(0, current / total)) : 0;
+  // Monotonic: a late OCR callback must not rewind the bar.
+  progressTarget = Math.max(progressTarget, target);
   document.getElementById('export-progress-text').textContent = text;
+  if (progressFrame === null) progressFrame = requestAnimationFrame(progressLoop);
+}
+
+function resetProgress() {
+  progressTarget = 0;
+  progressShown = 0;
+  paintProgress();
 }
 
 // Reflect the selected format in the options (OCR only makes sense
@@ -97,7 +129,6 @@ function applyFormatUI() {
     btn.setAttribute('aria-checked', btn.dataset.format === format ? 'true' : 'false');
   });
   document.getElementById('row-ocr').classList.toggle('hidden', !isPdf);
-  document.getElementById('format-hint').classList.toggle('hidden', isPdf);
   // The extension suffix sits outside the input box for both
   // formats: ".pdf" for the PDF export, ".jpg" for images (the
   // per-page page index is appended automatically after the
@@ -128,7 +159,14 @@ async function deliverImages(files) {
     );
     if (navigator.canShare({ files: shareable })) {
       try {
-        await navigator.share({ files: shareable, title: shareable[0].name });
+        // NOTE: no `title`/`text`/`url` next to `files` here.
+        // iOS treats those as separate shareable items and saves
+        // them too – one extra text document per export whose
+        // content is the title and whose name is a generic
+        // "Text" (the first run even produces "Text 3" and
+        // "Datei-URL" artifacts). Files only = exactly one
+        // file per export.
+        await navigator.share({ files: shareable });
         return 'shared';
       } catch (err) {
         if (err.name === 'AbortError') return 'aborted';
@@ -168,6 +206,7 @@ async function startExport() {
   for (const page of pages) page.ocrError = false;
   const progressBox = document.getElementById('export-progress');
   const startBtn = document.getElementById('btn-export-start');
+  resetProgress();
   progressBox.classList.remove('hidden');
   startBtn.disabled = true;
   exporting = true;
@@ -184,7 +223,7 @@ async function startExport() {
   const shouldCancel = () => cancelled;
   const onOcrProgress = (status, progress) => {
     setProgress(
-      currentPageIndex,
+      currentPageIndex + Math.min(1, Math.max(0, progress)),
       pages.length,
       `${ctx.t('busyOcr')} ${status} (${Math.round(progress * 100)}%)`
     );
@@ -213,7 +252,10 @@ async function startExport() {
       }
       if (canShareFile) {
         try {
-          await navigator.share({ files: [file], title: filename });
+          // No `title`/`text`/`url` next to `files`: iOS saves
+          // those as extra documents (a "Text" file holding the
+          // title string) in addition to the PDF.
+          await navigator.share({ files: [file] });
         } catch (err) {
           if (err.name === 'AbortError') return;
           console.warn('share failed', err);
