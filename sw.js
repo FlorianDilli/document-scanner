@@ -12,7 +12,7 @@
 //   * The cache name is versioned; old caches are
 //     deleted on activate.
 
-const CACHE = 'scanner-v45';
+const CACHE = 'scanner-v46';
 
 // App shell + small vendor files (precached at install).
 const PRECACHE = [
@@ -27,6 +27,7 @@ const PRECACHE = [
   './js/icons.js',
   './js/i18n.js',
   './js/ui.js',
+  './js/thumbs.js',
   './js/camera.js',
   './js/pipeline.js',
   './js/cvClient.js',
@@ -36,9 +37,9 @@ const PRECACHE = [
   './js/pdf.js',
   './js/images.js',
   './js/views/home.js',
-  './js/views/pageEditor.js',
+  './js/views/page.js',
+  './js/views/crop.js',
   './js/views/export.js',
-  './js/views/sidebar.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -47,7 +48,7 @@ const PRECACHE = [
   './vendor/pdf-lib/pdf-lib.min.js',
   './vendor/pdf-lib/fontkit.umd.min.js',
   './vendor/fonts/NotoSans-Regular.ttf',
-  './vendor/fonts/Inter-Variable.ttf',
+  './vendor/fonts/SchibstedGrotesk.woff2',
   // Large vendor files (OpenCV ~11 MB, Tesseract core
   // ~43 MB, tessdata ~5.6 MB) are precached too, but
   // each file is optional (see install handler).

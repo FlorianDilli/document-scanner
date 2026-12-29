@@ -1,332 +1,317 @@
-// views/export.js – export view: options (format, quality,
-// OCR, filename), progress per page, cancel, and delivery
-// via the Web Share API (mobile) or a download link.
+// views/export.js – the export dialog, in three steps:
 //
-// Two formats:
-//   pdf    – A4 document with an invisible OCR text layer
-//   images – one JPEG per page, meant for the camera roll
+//   setup    format, name, quality, text recognition
+//   running  progress, cancel
+//   done     hand the file over, then: keep the pages or start afresh
+//
+// Phones get the share sheet, which must be opened by a tap. Creating a
+// PDF usually outlasts the tap that started it, so the finished file
+// waits behind its own button. Everywhere else it is downloaded.
 
 import * as state from '../state.js';
 import { buildPdf } from '../pdf.js';
 import { buildImages } from '../images.js';
 import { cancelOcr } from '../ocr.js';
+import { t } from '../i18n.js';
+import { setSegment, onSegment } from '../ui.js';
+import { bindThumb } from '../thumbs.js';
+import { deleteAllPages } from '../pageOps.js';
 
-let ctx = null;
-let cancelled = false;
-let currentPageIndex = 0;
-let format = 'pdf';
-// True while an export runs: a second tap on the start button must
-// not produce a second file.
-let exporting = false;
+const $ = (id) => document.getElementById(id);
 
-// How many files go into a single share sheet: phones cap the
-// number of shared files, and each sheet costs the user one tap.
+// Phones limit how many files fit into one share sheet.
 const SHARE_CHUNK = 10;
+const PREFS_KEY = 'export-prefs';
 
-// Base name WITHOUT extension: the ".pdf" is shown as a suffix
-// outside the input box, so the field only ever holds the name
-// part – the user never has to type (or delete) a file extension.
-function defaultFilename() {
+const prefs = { format: 'pdf', quality: '0.95', ocr: true };
+let run = null; // { cancelled } while an export is running
+let result = null; // { files, name, shared } once it is finished
+let suggestedName = '';
+
+function loadPrefs() {
+  try {
+    Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY)));
+  } catch (err) { /* keep the defaults */ }
+}
+
+function savePrefs() {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch (err) { /* private mode */ }
+}
+
+// ---------- setup ----------
+
+function defaultName() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   return `scan-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-// Strips a file extension the user typed anyway, so the saved
-// file is always exactly "<base>.pdf" (never "<base>.pdf.pdf").
-function baseFilename(value) {
-  return (value || '').trim().replace(/\.(pdf|jpe?g)$/i, '').trim();
+// The suffix is shown next to the field; drop one the user typed.
+function cleanName(value) {
+  return value.trim().replace(/\.(pdf|jpe?g)$/i, '').replace(/[\\/:*?"<>|]/g, '-').trim();
 }
 
-// The base name last suggested in the field. Lets a refresh tell
-// the suggestion apart from a name the user typed.
-let suggestedBase = '';
-
-// Re-suggests today's name when the field still holds the previous
-// suggestion (or is empty). A custom name is never overwritten.
-function refreshDefaultFilename() {
-  const input = document.getElementById('opt-filename');
-  const current = baseFilename(input.value);
-  if (!current || current === suggestedBase) {
-    input.value = defaultFilename();
-  } else {
-    input.value = current;
-  }
-  suggestedBase = defaultFilename();
+function suggestName() {
+  const input = $('opt-filename');
+  const isSuggestion = !cleanName(input.value) || input.value === suggestedName;
+  suggestedName = defaultName();
+  if (isSuggestion) input.value = suggestedName;
 }
 
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+function syncSetup() {
+  const isPdf = prefs.format === 'pdf';
+  setSegment($('opt-format'), 'value', prefs.format);
+  setSegment($('opt-quality'), 'value', prefs.quality);
+  $('opt-ocr').checked = prefs.ocr;
+  $('row-ocr').hidden = !isPdf;
+  $('opt-filename-suffix').textContent = isPdf ? '.pdf' : '.jpg';
+  $('btn-export-start').textContent = t(isPdf ? 'createPdf' : 'createImages');
 }
 
-// Smooth progress: the bar eases towards the target fraction
-// (rAF lerp) instead of jumping between discrete steps, and it
-// never moves backwards.
-let progressTarget = 0;
-let progressShown = 0;
-let progressFrame = null;
-
-function paintProgress() {
-  const fill = document.getElementById('export-progress-fill');
-  if (fill) fill.style.width = `${Math.round(progressShown * 1000) / 10}%`;
+function showStep(step, title) {
+  $('export-title').textContent = title;
+  $('export-setup').hidden = step !== 'setup';
+  $('export-running').hidden = step !== 'running';
+  $('export-done').hidden = step !== 'done';
+  $('btn-export-close').hidden = step === 'running';
 }
 
-function progressLoop() {
-  progressFrame = null;
-  if (Math.abs(progressTarget - progressShown) < 0.002) {
-    progressShown = progressTarget;
-    paintProgress();
-    return;
-  }
-  progressShown += (progressTarget - progressShown) * 0.18;
-  paintProgress();
-  progressFrame = requestAnimationFrame(progressLoop);
+function showSetup() {
+  syncSetup();
+  showStep('setup', t('exportTitle'));
 }
 
-function setProgress(current, total, text) {
-  const target = total > 0 ? Math.min(1, Math.max(0, current / total)) : 0;
+// ---------- running ----------
+
+let shownProgress = 0;
+
+function setProgress(value) {
   // Monotonic: a late OCR callback must not rewind the bar.
-  progressTarget = Math.max(progressTarget, target);
-  document.getElementById('export-progress-text').textContent = text;
-  if (progressFrame === null) progressFrame = requestAnimationFrame(progressLoop);
+  shownProgress = Math.max(shownProgress, Math.min(1, value));
+  $('export-progress-fill').style.transform = `scaleX(${shownProgress})`;
 }
 
-function resetProgress() {
-  progressTarget = 0;
-  progressShown = 0;
-  paintProgress();
-}
-
-// Reflect the selected format in the options (OCR only makes sense
-// for the PDF text layer) and in the action button label.
-function updateExportSummary() {
-  const pages = state.getPages();
-  const n = pages.length;
-  const counter = document.getElementById('export-counter');
-  if (counter) {
-    counter.textContent = n === 1 ? ctx.t('pageCountOne') : ctx.t('pageCount', { count: n });
-  }
-  const meta = document.getElementById('export-summary-meta');
-  if (!meta) return;
-  if (format === 'pdf') {
-    const ocr = document.getElementById('opt-ocr')?.checked;
-    meta.textContent = ctx.t(ocr ? 'exportSummaryPdfOcr' : 'exportSummaryPdf', { count: n });
-  } else {
-    meta.textContent = ctx.t('exportSummaryImages', { count: n });
-  }
-}
-
-function applyFormatUI() {
-  const isPdf = format === 'pdf';
-  document.querySelectorAll('#opt-format .format-btn').forEach((btn) => {
-    btn.setAttribute('aria-checked', btn.dataset.format === format ? 'true' : 'false');
-  });
-  document.getElementById('row-ocr').classList.toggle('hidden', !isPdf);
-  // The extension suffix sits outside the input box for both
-  // formats: ".pdf" for the PDF export, ".jpg" for images (the
-  // per-page page index is appended automatically after the
-  // base name, before that extension).
-  const suffix = document.getElementById('opt-filename-suffix');
-  suffix.textContent = isPdf ? '.pdf' : '.jpg';
-  suffix.classList.remove('hidden');
-  const key = isPdf ? 'startExport' : 'startExportImages';
-  const label = document.getElementById('export-start-label');
-  label.setAttribute('data-i18n', key);
-  label.textContent = ctx.t(key);
-  updateExportSummary();
-}
-
-function setFormat(next) {
-  if (next !== 'pdf' && next !== 'images') return;
-  format = next;
-  applyFormatUI();
-}
-
-// Share a batch of images (the share sheet is where phones offer
-// "Save image" / Photos); fall back to plain downloads.
-// Returns 'shared', 'downloaded' or 'aborted' (user dismissed).
-async function deliverImages(files) {
-  if (navigator.canShare) {
-    const shareable = files.map((f) =>
-      new File([f.blob], f.name, { type: 'image/jpeg' })
-    );
-    if (navigator.canShare({ files: shareable })) {
-      try {
-        // NOTE: no `title`/`text`/`url` next to `files` here.
-        // iOS treats those as separate shareable items and saves
-        // them too – one extra text document per export whose
-        // content is the title and whose name is a generic
-        // "Text" (the first run even produces "Text 3" and
-        // "Datei-URL" artifacts). Files only = exactly one
-        // file per export.
-        await navigator.share({ files: shareable });
-        return 'shared';
-      } catch (err) {
-        if (err.name === 'AbortError') return 'aborted';
-        console.warn('share failed', err);
-        ctx.toast(ctx.t('shareFailed'));
-      }
-    }
-  }
-  for (const file of files) downloadBlob(file.blob, file.name);
-  return 'downloaded';
-}
-
-async function startExport() {
-  if (exporting) return;
-  const pages = state.getPages();
-  if (!pages.length) {
-    ctx.toast(ctx.t('emptyState'));
-    return;
-  }
-
-  const filenameInput = document.getElementById('opt-filename');
-  // The field holds only the base name; the extension is appended
-  // here (and shown as a suffix outside the box).
-  const base = baseFilename(filenameInput.value) || defaultFilename();
-  filenameInput.value = base;
-  const filename = format === 'pdf' ? `${base}.pdf` : base;
-
-  const options = {
-    quality: Number(document.getElementById('opt-quality').value),
-    filename: format === 'pdf' ? filename : base,
-  };
-  if (format === 'pdf') options.ocr = document.getElementById('opt-ocr').checked;
-
-  cancelled = false;
-  // Failure flags describe the current export only: a page that failed
-  // earlier (or was cut off by a cancel) gets a fresh attempt.
+async function start() {
+  const pages = [...state.getPages()];
+  if (run || !pages.length) return;
+  const thisRun = { cancelled: false };
+  run = thisRun;
+  const isPdf = prefs.format === 'pdf';
+  const name = cleanName($('opt-filename').value) || defaultName();
+  $('opt-filename').value = name;
+  const total = pages.length;
   for (const page of pages) page.ocrError = false;
-  const progressBox = document.getElementById('export-progress');
-  const startBtn = document.getElementById('btn-export-start');
-  resetProgress();
-  progressBox.classList.remove('hidden');
-  startBtn.disabled = true;
-  exporting = true;
 
-  const onProgress = (current, total, phase) => {
-    currentPageIndex = current;
-    const text = phase === 'ocr'
-      ? ctx.t('ocrProgress', { current: current + 1, total })
-      : phase === 'image'
-        ? ctx.t('imageProgress', { current: current + 1, total })
-        : ctx.t('pdfProgress', { current: current + 1, total });
-    setProgress(current, total, text);
+  shownProgress = 0;
+  setProgress(0);
+  $('export-progress-text').textContent = t('progress', { current: 1, total });
+  $('export-error').hidden = true;
+  showStep('running', t(isPdf ? 'runningPdf' : 'runningImages'));
+
+  let index = 0;
+  const onProgress = (current) => {
+    if (run !== thisRun) return;
+    index = current;
+    setProgress((current + 0.1) / total);
+    $('export-progress-text').textContent = t('progress', { current: current + 1, total });
   };
-  const shouldCancel = () => cancelled;
-  const onOcrProgress = (status, progress) => {
-    setProgress(
-      currentPageIndex + Math.min(1, Math.max(0, progress)),
-      pages.length,
-      `${ctx.t('busyOcr')} ${status} (${Math.round(progress * 100)}%)`
-    );
+  const onOcr = (status, progress) => {
+    // Loading the language data also reports 0..1 – not page progress.
+    if (run !== thisRun || status !== 'recognizing text') return;
+    setProgress((index + 0.1 + 0.9 * progress) / total);
   };
+  const shouldCancel = () => thisRun.cancelled;
+  const options = { quality: Number(prefs.quality), ocr: prefs.ocr, filename: name };
 
   try {
-    if (format === 'pdf') {
-      setProgress(0, pages.length, ctx.t('busyPdf'));
-      const blob = await buildPdf(pages, options, onProgress, shouldCancel, onOcrProgress);
-      if (!blob) {
-        ctx.toast(ctx.t('exportCancelled'));
-        return;
-      }
-
-      // Deliver the PDF exactly once: either via the Web Share
-      // API (mobile: save to Files / send) or via a plain download
-      // – never both. Dismissing the share sheet (AbortError) must
-      // NOT fall through to a download, otherwise one export
-      // produces two files (same rule as the image export).
-      const file = new File([blob], filename, { type: 'application/pdf' });
-      let canShareFile = false;
-      try {
-        canShareFile = Boolean(navigator.canShare && navigator.canShare({ files: [file] }));
-      } catch (err) {
-        canShareFile = false;
-      }
-      if (canShareFile) {
-        try {
-          // No `title`/`text`/`url` next to `files`: iOS saves
-          // those as extra documents (a "Text" file holding the
-          // title string) in addition to the PDF.
-          await navigator.share({ files: [file] });
-        } catch (err) {
-          if (err.name === 'AbortError') return;
-          console.warn('share failed', err);
-          ctx.toast(ctx.t('shareFailed'));
-          downloadBlob(blob, filename);
-        }
-      } else {
-        downloadBlob(blob, filename);
-      }
-
-      // Report pages whose OCR failed (exported without text layer).
-      const failed = pages.filter((p) => p.ocrError).length;
-      if (failed > 0) ctx.toast(ctx.t('ocrFailedNote'), 5000);
-      return;
+    let files;
+    if (isPdf) {
+      const blob = await buildPdf(pages, options, onProgress, shouldCancel, onOcr);
+      files = blob && [new File([blob], `${name}.pdf`, { type: 'application/pdf' })];
+    } else {
+      const images = await buildImages(pages, options, onProgress, shouldCancel);
+      files = images && images.map((f) => new File([f.blob], f.name, { type: 'image/jpeg' }));
     }
-
-    // Images (camera roll): render every page, then hand the JPEGs
-    // to the share sheet in batches.
-    setProgress(0, pages.length, ctx.t('busyImages'));
-    const files = await buildImages(pages, options, onProgress, shouldCancel);
-    if (!files) {
-      ctx.toast(ctx.t('exportCancelled'));
-      return;
-    }
-
-    let downloaded = false;
-    for (let i = 0; i < files.length; i += SHARE_CHUNK) {
-      const result = await deliverImages(files.slice(i, i + SHARE_CHUNK));
-      if (result === 'aborted') return;
-      if (result === 'downloaded') downloaded = true;
-    }
-    ctx.toast(ctx.t(downloaded ? 'imagesDownloaded' : 'imagesSaved'), 5000);
+    if (thisRun.cancelled || !files) return;
+    run = null;
+    result = { files, name, shared: 0, ocrFailed: pages.some((p) => p.ocrError) };
+    deliver();
   } catch (err) {
+    if (thisRun.cancelled) return;
     console.error(err);
-    ctx.toast(ctx.t(format === 'pdf' ? 'errPdf' : 'errImages'));
-  } finally {
-    progressBox.classList.add('hidden');
-    startBtn.disabled = false;
-    exporting = false;
+    run = null;
+    result = null;
+    showSetup();
+    showError(t(isPdf ? 'errPdf' : 'errImages'), $('btn-export-start'));
   }
 }
 
-export function init(context) {
-  ctx = context;
-
-  document.getElementById('opt-filename').value = defaultFilename();
-  suggestedBase = defaultFilename();
-  // On narrow screens the back button shows its arrow only – the
-  // label lives on the button as its accessible name.
-  document
-    .getElementById('btn-export-back')
-    .setAttribute('aria-label', ctx.t('back'));
-  document.getElementById('btn-export-back').addEventListener('click', () => {
-    ctx.navigate('home');
-  });
-  document.getElementById('btn-export-start').addEventListener('click', startExport);
-  document.getElementById('opt-ocr')?.addEventListener('change', updateExportSummary);
-  document.getElementById('btn-export-cancel').addEventListener('click', async () => {
-    cancelled = true;
-    await cancelOcr();
-  });
-  document.querySelectorAll('#opt-format .format-btn').forEach((btn) => {
-    btn.addEventListener('click', () => setFormat(btn.dataset.format));
-  });
-  setFormat('pdf');
+function cancel() {
+  if (!run) return;
+  run.cancelled = true;
+  run = null;
+  cancelOcr();
+  showSetup();
 }
 
-export async function show() {
-  // Options keep their state; re-apply the labels so a language
-  // switch shows the strings of the selected format.
-  applyFormatUI();
-  // The app may stay open for days: the suggested date must be today's.
-  refreshDefaultFilename();
+function showError(message, before) {
+  const el = $('export-error');
+  el.textContent = message;
+  el.hidden = false;
+  before.before(el);
+}
+
+// ---------- done ----------
+
+function formatSize(files) {
+  const bytes = files.reduce((sum, f) => sum + f.size, 0);
+  const mb = bytes / 1e6;
+  return mb < 1
+    ? `${Math.max(1, Math.round(bytes / 1000))} KB`
+    : `${mb.toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
+}
+
+function nextChunk() {
+  return result.files.slice(result.shared, result.shared + SHARE_CHUNK);
+}
+
+function canShare() {
+  try {
+    return window.matchMedia('(pointer: coarse)').matches
+      && Boolean(navigator.canShare?.({ files: nextChunk() }));
+  } catch (err) {
+    return false;
+  }
+}
+
+function download(files) {
+  for (const file of files) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  }
+}
+
+function deliver() {
+  const { files, ocrFailed } = result;
+  const size = formatSize(files);
+  $('result-name').textContent = files.length === 1
+    ? files[0].name
+    : t('imageCount', { count: files.length });
+  bindThumb($('result-thumb'), state.getPages()[0]);
+  if (ocrFailed) showError(t('ocrFailed'), $('btn-share'));
+
+  if (canShare()) {
+    $('result-meta').textContent = size;
+    showShare();
+    // Quick exports finish while the starting tap still counts.
+    if (navigator.userActivation?.isActive) share();
+    return;
+  }
+  download(files);
+  $('result-meta').textContent = t('downloaded', { size });
+  showNext();
+}
+
+function showShare() {
+  const { files, shared } = result;
+  const chunk = nextChunk();
+  $('btn-share').textContent = files.length > SHARE_CHUNK
+    ? t('shareRange', { from: shared + 1, to: shared + chunk.length })
+    : t('share');
+  $('btn-share').hidden = false;
+  $('done-next').hidden = true;
+  showStep('done', t('readyTitle'));
+}
+
+function showNext() {
+  $('btn-share').hidden = true;
+  $('done-next').hidden = false;
+  showStep('done', t('doneTitle'));
+}
+
+let sharing = false;
+
+async function share() {
+  if (sharing || !result) return;
+  sharing = true;
+  const chunk = nextChunk();
+  try {
+    // Files only: iOS saves a `title` or `text` as an extra document.
+    await navigator.share({ files: chunk });
+  } catch (err) {
+    // Dismissed, or the tap no longer counts: the button stays.
+    if (err.name === 'AbortError' || err.name === 'NotAllowedError') return;
+    console.warn('share failed', err);
+    download(chunk);
+  } finally {
+    sharing = false;
+  }
+  if (!result) return;
+  result.shared += chunk.length;
+  if (result.shared < result.files.length) showShare();
+  else showNext();
+}
+
+function close() {
+  if (!run) $('export-sheet').close();
+}
+
+// ---------- dialog ----------
+
+export function init() {
+  loadPrefs();
+  onSegment($('opt-format'), 'value', (format) => {
+    prefs.format = format;
+    savePrefs();
+    syncSetup();
+  });
+  onSegment($('opt-quality'), 'value', (quality) => {
+    prefs.quality = quality;
+    savePrefs();
+    syncSetup();
+  });
+  $('opt-ocr').addEventListener('change', (e) => {
+    prefs.ocr = e.target.checked;
+    savePrefs();
+  });
+  $('export-setup').addEventListener('submit', (e) => {
+    e.preventDefault();
+    document.activeElement?.blur();
+  });
+  $('btn-export-start').addEventListener('click', start);
+  $('btn-export-cancel').addEventListener('click', cancel);
+  $('btn-export-close').addEventListener('click', close);
+  $('btn-share').addEventListener('click', share);
+  $('btn-keep').addEventListener('click', close);
+  $('btn-new').addEventListener('click', () => {
+    $('opt-filename').value = '';
+    close();
+    deleteAllPages();
+  });
+
+  const dialog = $('export-sheet');
+  dialog.addEventListener('cancel', (e) => {
+    if (run) e.preventDefault();
+  });
+  dialog.addEventListener('close', () => {
+    result = null;
+  });
+  dialog.addEventListener('pointerdown', (e) => {
+    if (e.target === dialog) close();
+  });
+}
+
+export function open() {
+  $('export-error').hidden = true;
+  suggestName();
+  showSetup();
+  $('export-sheet').showModal();
 }

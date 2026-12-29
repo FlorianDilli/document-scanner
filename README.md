@@ -1,26 +1,19 @@
-# Dokumenten-Scanner (Document Scanner PWA)
+# Scanner
 
-A free, private, fully client-side document scanner. It runs as static files
-on **GitHub Pages** — no backend, no accounts, no analytics, no network calls
-after the first load. Photos are processed entirely in the browser:
+A personal document scanner that runs as static files on **GitHub Pages**: no
+backend, no accounts, no network calls after the first load.
 
-- Add pages via the **camera** or the **gallery** (multi-select)
-- **Automatic document detection** (largest page-like quadrilateral) with
-  draggable corner fine-tuning (incl. magnifier loupe)
-- **Perspective correction** (warp to a flat, upright rectangle)
-- **Filters**: Photo (untouched), Document (grayscale, flattened
-  background, sharp text; drive the contrast slider up for a hard
-  black-and-white look) and Color document (the same flattened,
-  sharpened look but with the original colors kept – red pen marks,
-  markers and colored graphics survive on white paper) + sharpen,
-  brightness, contrast
-- **OCR** (German + English) → invisible but **selectable/searchable text**
-  layer in the PDF
-- **Multi-page A4 PDF** export (Web Share API on mobile, download fallback)
-- **Save to camera roll**: same pages as JPEG images (share sheet on
-  mobile, one download per image elsewhere)
-- **Offline** after the first visit, installable to the home screen (PWA)
-- UI language: **German** (single language)
+1. **Pick photos** from the camera roll. The sheet in each photo is found,
+   cropped and straightened automatically, right on the overview.
+2. **Check** the pages. S/W or Foto applies to all pages from the overview or
+   to one page from its own view; hold and drag to reorder. Pages without
+   clear edges are marked "Rahmen prüfen".
+3. **Export** as one A4 PDF (with searchable text, German + English) or as
+   JPEGs. Phones get the share sheet, everything else a download. Afterwards,
+   keep the pages or start a new scan.
+
+Pages are saved in the browser and survive a reload. The app works offline
+after the first visit and can be added to the home screen. UI language: German.
 
 ## Run locally
 
@@ -47,27 +40,28 @@ All paths are relative (`./vendor/...`), so the app works under any subpath
 ## How it works
 
 ```
-index.html            app shell (CSP meta tag, views)
-css/app.css           styles (light overview/export, dark editor studio)
-js/main.js            bootstrap, navigation, PWA install/update
+index.html            markup of all views (CSP meta tag)
+css/app.css           styles, light and dark
+js/main.js            bootstrap, history-based navigation, app updates
 js/state.js           page list model + pub/sub (only global state)
 js/storage.js         IndexedDB persistence (blobs + metadata)
-js/i18n.js            all UI strings (de/en)
-js/ui.js              toast / busy / confirm helpers
-js/icons.js           inline SVG icon set (no external assets)
-js/pageOps.js         page actions shared by views (delete + undo)
-js/camera.js          live camera capture, EXIF decode, downscaling
+js/i18n.js            all UI strings
+js/ui.js              toasts, segmented controls, motion helpers
+js/icons.js           inline SVG icon set
+js/thumbs.js          one shared, serially rendered thumbnail per page
+js/pageOps.js         save, look, delete with undo
+js/camera.js          photo picker, EXIF decode, downscaling
 js/pipeline.js        original → warp → rotate → filter (with caches)
 js/cv-worker.js       OpenCV worker: detect, warp, filter, rotate
 js/cvClient.js        promise wrapper around the worker (transferables)
 js/cornerEditor.js    draggable corners + loupe (Pointer Events)
 js/ocr.js             Tesseract.js wrapper (one reused worker)
 js/pdf.js             A4 PDF with invisible text layer (pdf-lib + fontkit)
-
-js/images.js          one JPEG per page (camera roll export)
-js/views/home.js      page grid, import, drag-&-drop reorder, delete w/ undo
-js/views/pageEditor.js  single page editor: Frame (crop) + Look (filters/rotate)
-js/views/export.js    export view
+js/images.js          one JPEG per page
+js/views/home.js      overview: import, look for all, reorder, delete
+js/views/page.js      one page: result, look, turn, zoom, swipe
+js/views/crop.js      corners on the original photo, apply or cancel
+js/views/export.js    export dialog: setup → running → done
 vendor/               all third-party code (see vendor/README.md)
 icons/                PWA icons (192 / 512 / maskable)
 sw.js                 service worker (precache + cache-first for vendor/)
@@ -85,13 +79,10 @@ center before it reaches the corner editor, so the selection forwarded on
 artifacts (a sliver of the table, shadows) remain at the edges of the
 cropped document. Corners can still be dragged outward.
 
-**Missed detection:** detection runs exactly once per page (on import) and
-is deterministic on the photo — a retry cannot produce a different result.
-When no page edges are found — or the page fills the whole photo — the
-frame falls back to the full photo (dashed outline, "check frame" badge on the page card for hard failures) and the
-"Detect again" button is greyed out as "No edges detected": there are no
-exact page edges to re-find. Committing a manually changed frame clears
-the flag.
+**Missed detection:** detection is deterministic on the photo and runs once,
+on import. When no page edges are found the frame falls back to the full photo
+and the page is marked "Rahmen prüfen"; tapping it opens the crop view.
+Applying a frame there, changed or not, clears the mark.
 
 **Threading:** all OpenCV work runs in a dedicated Web Worker (pixel buffers
 are transferred, not copied). Tesseract.js runs in its own worker (one
@@ -99,9 +90,9 @@ instance, reused, terminated after 2 minutes idle). The UI thread stays
 responsive; progress/spinners are shown for detect, warp, OCR and export.
 
 **Memory:** phone photos are downscaled so the long edge is at most 4000 px
-(iOS Safari canvas limits). Detection runs on a ~1000 px copy; previews on a
-~800 px copy; the full resolution (capped at 3508 px, A4 @ 300 DPI) is only
-rendered at export time. Every OpenCV `Mat` is `.delete()`d in `finally`
+(iOS Safari canvas limits). Detection runs on a ~1000 px copy, thumbnails on a
+~1200 px copy; the full resolution (capped at 3508 px, A4 @ 300 DPI) is
+rendered for the open page and at export time. Every OpenCV `Mat` is `.delete()`d in `finally`
 blocks.
 
 ## Updating vendored libraries
@@ -127,9 +118,6 @@ runtime — the CSP (`default-src 'self'`) blocks it.
 - **No cross-origin isolation:** GitHub Pages cannot set COOP/COEP headers,
   so `SharedArrayBuffer` and multi-threaded wasm are not used anywhere
   (single-threaded OpenCV.js and Tesseract builds).
-- **Live camera preview with real-time outline, OSD auto-rotation and batch
-  export of selected pages** (step 7 of the build order) are not included in
-  v1; native camera capture and manual rotation are used instead.
 - **HEIC:** iOS Safari converts HEIC to JPEG when using the file input;
   decode failures show a clear error message.
 

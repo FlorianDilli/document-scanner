@@ -1,13 +1,12 @@
 {
-  "name": "Dokumenten-Scanner",
+  "name": "Scanner",
   "short_name": "Scanner",
-  "description": "Kostenloser, privater Dokumenten-Scanner – alles läuft lokal in deinem Browser.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#ededeb",
-  "theme_color": "#ededeb",
+  "background_color": "#cbdac4",
+  "theme_color": "#cbdac4",
   "icons": [
     {
       "src": "./icons/logo.svg",
@@ -33,5 +32,6 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "lang": "de"
 }

@@ -10,16 +10,16 @@
 //   filter    'original' | 'document' | 'document-color'
 //   params    { brightness, contrast, sharpen }  (-100..100, 0..100)
 //   ocr       cached { words: [...], lang } or null (invalidated on change)
-//   detected  true after a successful auto-detection; false when the
-//             frame is the full-image fallback ("check frame" badge on
-//             the card, hint in the editor); undefined on legacy pages
+//   detected  true after a successful auto-detection or a confirmed
+//             crop; false when the frame is the full-image fallback
+//             ("check frame" badge); null while detection is pending;
+//             undefined on legacy pages
 //   fullFrame true when the auto-detected document is the whole photo
-//             (no exact page edges – retry button disabled); cleared
-//             when a changed frame is committed
 //
 // Runtime-only caches (never persisted, prefixed with _):
 //   _warped    { blob, width, height, key }   key = JSON of corners
-//   _filtered  { blob, width, height, key }   key = filter+params+rotation+warpKey
+//   _filtered  { blob, width, height, key }   key = corners+rotation+filter+params
+//   _pending   true while the edges of a new photo are being detected
 
 const listeners = new Set();
 let pages = [];
@@ -93,26 +93,30 @@ export function newId() {
 // We cache the warped result (fast filter switching) and the filtered result
 // (fast preview redraws). Both are dropped when their inputs change.
 
-export function getWarpedCache(page) {
-  const key = JSON.stringify([page.corners]);
-  if (page._warped && page._warped.key === key) return page._warped;
-  return null;
+// The keys are taken when a render starts and passed back with its
+// result: the page may have changed while the worker was busy, and a
+// late result must not be filed under the new settings.
+
+export function warpedKey(page) {
+  return JSON.stringify([page.corners]);
 }
 
-export function setWarpedCache(page, blob, width, height) {
-  const key = JSON.stringify([page.corners]);
-  page._warped = { blob, width, height, key };
+export function processedKey(page) {
+  return JSON.stringify([page.corners, page.rotation, page.filter, page.params]);
+}
+
+export function getWarpedCache(page) {
+  return page._warped && page._warped.key === warpedKey(page) ? page._warped : null;
+}
+
+export function setWarpedCache(page, entry) {
+  if (entry.key === warpedKey(page)) page._warped = entry;
 }
 
 export function getFilteredCache(page) {
-  const warp = page._warped;
-  const key = JSON.stringify([warp ? warp.key : null, page.rotation, page.filter, page.params]);
-  if (page._filtered && page._filtered.key === key) return page._filtered;
-  return null;
+  return page._filtered && page._filtered.key === processedKey(page) ? page._filtered : null;
 }
 
-export function setFilteredCache(page, blob, width, height) {
-  const warp = page._warped;
-  const key = JSON.stringify([warp ? warp.key : null, page.rotation, page.filter, page.params]);
-  page._filtered = { blob, width, height, key };
+export function setFilteredCache(page, entry) {
+  if (entry.key === processedKey(page)) page._filtered = entry;
 }

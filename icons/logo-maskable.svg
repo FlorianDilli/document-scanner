@@ -1,34 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1096" width="100%" height="100%">
-  <!-- Hintergrund -->
-  <rect width="100%" height="100%" fill="#ffffff"/>
-
-  <!-- Scanner-Rahmen (4 Eck-Winkel) -->
-  <g fill="none" stroke="#22252a" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Oben links -->
-    <path d="M 135 355 V 193 A 32 32 0 0 1 167 161 H 321"/>
-    <!-- Oben rechts -->
-    <path d="M 570 161 H 724 A 32 32 0 0 1 756 193 V 355"/>
-    <!-- Unten links -->
-    <path d="M 135 692 V 862 A 32 32 0 0 0 167 894 H 321"/>
-    <!-- Unten rechts -->
-    <path d="M 570 894 H 724 A 32 32 0 0 0 756 862 V 692"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0f6b41"/>
+  <path d="M176 128 L350 146 L376 384 L136 366 Z" fill="#fff"/>
+  <g fill="#fff" stroke="#0f6b41" stroke-width="13">
+    <circle cx="176" cy="128" r="31"/><circle cx="350" cy="146" r="31"/>
+    <circle cx="376" cy="384" r="31"/><circle cx="136" cy="366" r="31"/>
   </g>
-
-  <!-- Dokument-Rahmen mit Eselsohr-Ausschnitt -->
-  <path fill="#22252a" fill-rule="evenodd" d="
-    M 311 243 H 525 L 639 357 V 753 A 60 60 0 0 1 579 813 H 311 A 60 60 0 0 1 251 753 V 303 A 60 60 0 0 1 311 243 Z
-    M 311 285 H 513 V 369 H 597 V 753 A 18 18 0 0 1 579 771 H 311 A 18 18 0 0 1 293 753 V 303 A 18 18 0 0 1 311 285 Z
-  "/>
-
-  <!-- Gefaltetes Eck (Eselsohr / rot-koralle) -->
-  <path d="M 535 292 L 592 348 H 535 Z" fill="#ec6e57"/>
-
-  <!-- Textzeilen im Dokument -->
-  <!-- Dunkle Zeilen (Absatz 1) -->
-  <rect x="335" y="431" width="152" height="34" rx="17" fill="#22252a"/>
-  <rect x="335" y="505" width="211" height="34" rx="17" fill="#22252a"/>
-
-  <!-- Graue Zeilen (Absatz 2) -->
-  <rect x="335" y="599" width="158" height="34" rx="17" fill="#c1c5c6"/>
-  <rect x="335" y="673" width="196" height="34" rx="17" fill="#c1c5c6"/>
 </svg>

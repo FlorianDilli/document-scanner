@@ -1,5 +1,4 @@
-// ui.js – shared UI helpers: toast messages and busy overlay.
-// Keeps view code free of DOM plumbing.
+// ui.js – shared UI helpers: toasts, segmented controls, motion.
 
 let toastTimer = null;
 
@@ -8,71 +7,65 @@ let toastTimer = null;
 // messages, so starting anything new settles it first (result false).
 let activeAction = null;
 
-function settleAction() {
+const toastEl = () => document.getElementById('toast');
+
+export function toast(message, ms = 4000) {
   if (activeAction) activeAction(false);
-}
-
-export function toast(message, ms = 3200) {
-  settleAction();
-  const el = document.getElementById('toast');
+  const el = toastEl();
   el.textContent = message;
-  el.classList.remove('toast-action');
-  el.classList.remove('hidden');
+  el.classList.remove('toast--action');
+  el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+  toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
 
-// Toast with an action button (e.g. Undo). Returns a promise
-// that resolves true if the action was clicked, false when it timed
-// out or was superseded by another message.
-export function toastAction(message, actionLabel, ms = 5000) {
-  settleAction();
-  // A plain toast's hide timer must not hide the action early.
+// Toast with an action button (e.g. Undo). Resolves true if the action
+// was clicked, false when it timed out or another message replaced it.
+export function toastAction(message, actionLabel, ms = 6000) {
+  if (activeAction) activeAction(false);
   clearTimeout(toastTimer);
   return new Promise((resolve) => {
-    const el = document.getElementById('toast');
-    el.textContent = '';
-    el.classList.add('toast-action');
-    const span = document.createElement('span');
-    span.textContent = message;
+    const el = toastEl();
+    const text = document.createElement('span');
+    text.textContent = message;
     const btn = document.createElement('button');
-    btn.className = 'btn btn-primary toast-btn';
+    btn.type = 'button';
     btn.textContent = actionLabel;
-    el.appendChild(span);
-    el.appendChild(btn);
-    el.classList.remove('hidden');
-    let done = false;
-    let timer = null;
-    const finish = (val) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      btn.removeEventListener('click', onClick);
-      if (activeAction === finish) activeAction = null;
-      el.classList.add('hidden');
-      el.classList.remove('toast-action');
-      el.textContent = '';
-      resolve(val);
+    el.replaceChildren(text, btn);
+    el.classList.add('toast--action');
+    el.hidden = false;
+    const finish = (result) => {
+      if (activeAction !== finish) return;
+      activeAction = null;
+      clearTimeout(toastTimer);
+      el.hidden = true;
+      el.replaceChildren();
+      resolve(result);
     };
-    const onClick = () => finish(true);
-    btn.addEventListener('click', onClick);
+    btn.addEventListener('click', () => finish(true));
     activeAction = finish;
-    timer = setTimeout(() => finish(false), ms);
+    toastTimer = setTimeout(() => finish(false), ms);
   });
 }
 
-export function showBusy(text) {
-  document.getElementById('busy-text').textContent = text;
-  document.getElementById('busy-overlay').classList.remove('hidden');
+// Mark the chosen button of a segmented control (null = none, e.g.
+// when the pages have different looks).
+export function setSegment(root, attr, value) {
+  root.querySelectorAll('button').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset[attr] === value));
+  });
 }
 
-export function hideBusy() {
-  document.getElementById('busy-overlay').classList.add('hidden');
+export function onSegment(root, attr, fn) {
+  root.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (btn) fn(btn.dataset[attr]);
+  });
 }
 
-// Show a user-facing error (German message) and log details.
-export function showError(err, messageKey, { t } = {}) {
-  const msg = t ? t(messageKey) : (messageKey || 'Fehler');
-  console.error(err);
-  toast(msg, 5000);
+export const EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
+
+// Animation duration, 0 when the user prefers reduced motion.
+export function motion(ms) {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms;
 }

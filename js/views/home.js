@@ -1,51 +1,286 @@
-// views/home.js – home view: page list with thumbnails,
-// import, drag-&-drop reorder, delete with undo.
+// views/home.js – all pages: import, look for the whole document,
+// drag to reorder, delete.
 
 import * as state from '../state.js';
-import * as storage from '../storage.js';
-import { importFile } from '../camera.js';
-import { detectPageCorners, getThumbnail, pageAspect } from '../pipeline.js';
-import { newId } from '../state.js';
+import { importFile, pickFromGallery } from '../camera.js';
+import { detectPageCorners } from '../pipeline.js';
+import { cvReady } from '../cvClient.js';
 import { ic } from '../icons.js';
-import { deletePage, deleteAllPages } from '../pageOps.js';
-const FILTER_DEFAULT = 'document'; // recommended default
-// Home cards are up to ~200 CSS px wide (~290 tall for portrait) and
-// shown at 2-3 device px per CSS px on HiDPI: render thumbnails at
-// 1200 px long edge so they stay sharp instead of pixelated.
-const HOME_THUMB_MAX_EDGE = 1200;
+import { t } from '../i18n.js';
+import { toast, setSegment, onSegment, motion, EASE } from '../ui.js';
+import { bindThumb } from '../thumbs.js';
+import { deletePage, deleteAllPages, saveOrder, savePage, setLook } from '../pageOps.js';
+
+const $ = (id) => document.getElementById(id);
 
 let ctx = null;
-// Persistent thumbnail cache: pageId -> { url, key }.
-// key captures the current pipeline inputs (corners, rotation,
-// filter, params); unchanged pages reuse their object
-// URL across re-renders, while a re-cropped or edited page gets
-// a fresh thumbnail of the corrected document.
-let thumbnailUrls = new Map();
+const nodes = new Map(); // pageId -> { item, open, sheet, img, num, badge, del }
 
-// Fingerprint of everything that influences the processed image.
-function pipelineKey(page) {
-  return JSON.stringify([
-    page.corners,
-    page.rotation,
-    page.filter,
-    page.params,
-  ]);
+// Import in progress: { done, total } or null. Photos that are not
+// decoded yet are shown as blank sheets.
+let job = null;
+
+const isVisible = () => !$('view-home').hidden;
+
+// The look all pages share, or null if they differ.
+function commonLook() {
+  const looks = new Set(state.getPages().map((p) => p.filter));
+  return looks.size === 1 ? [...looks][0] : null;
 }
 
-function pageCountText(n) {
-  return n === 1 ? ctx.t('pageCountOne') : ctx.t('pageCount', { count: n });
+// ---------- rendering ----------
+
+function createNode(page) {
+  const item = document.createElement('li');
+  item.className = 'page';
+
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'page__open';
+  open.setAttribute('aria-keyshortcuts', 'Shift+ArrowLeft Shift+ArrowRight');
+  const sheet = document.createElement('span');
+  sheet.className = 'sheet';
+  const img = document.createElement('img');
+  img.alt = '';
+  img.draggable = false;
+  sheet.append(img);
+  open.append(sheet);
+
+  const foot = document.createElement('div');
+  foot.className = 'page__foot';
+  const num = document.createElement('span');
+  num.className = 'page__num';
+  const badge = document.createElement('button');
+  badge.type = 'button';
+  badge.className = 'page__badge';
+  badge.textContent = t('checkFrame');
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'page__delete';
+  del.append(ic('trash', 18));
+  foot.append(num, badge, del);
+  item.append(open, foot);
+
+  open.addEventListener('click', () => {
+    if (suppressClick || page._pending) return;
+    ctx.go(page.detected === false ? 'crop' : 'page', { pageId: page.id });
+  });
+  open.addEventListener('keydown', (e) => {
+    const step = e.shiftKey && { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const to = state.getPages().indexOf(page) + step;
+    if (to < 0 || to >= state.getPages().length) return;
+    state.movePage(page.id, to);
+    open.focus();
+    saveOrder();
+  });
+  badge.addEventListener('click', () => ctx.go('crop', { pageId: page.id }));
+  del.addEventListener('click', () => deletePage(page.id));
+  wireDrag(item, open, page);
+
+  return { item, open, sheet, img, num, badge, del };
 }
 
-// Revoke object URLs of pages that no longer exist.
-function pruneThumbnailCache(pages) {
+function render() {
+  // Never rebuild under an active drag; its end renders again.
+  if (!isVisible() || drag?.active) return;
+  const pages = state.getPages();
+  const ghosts = job ? job.total - job.done - (job.decoded ? 1 : 0) : 0;
+  const count = pages.length + ghosts;
+
+  $('empty').hidden = count > 0;
+  $('document').hidden = count === 0;
+  $('view-home').classList.toggle('is-empty', count === 0);
+
+  $('home-title').textContent = job
+    ? t('importing', { current: Math.min(job.done + 1, job.total), total: job.total })
+    : pages.length === 1 ? t('pageCountOne') : t('pageCount', { count: pages.length });
+  setSegment($('home-look'), 'look', commonLook());
+  $('btn-add').disabled = Boolean(job);
+  $('btn-export').disabled = Boolean(job) || !pages.length;
+  $('btn-clear').disabled = Boolean(job);
+  $('sort-hint').hidden = pages.length < 2;
+
+  const grid = $('page-grid');
+  grid.classList.toggle('grid--single', count === 1);
+
   const ids = new Set(pages.map((p) => p.id));
-  for (const [id, entry] of thumbnailUrls) {
-    if (!ids.has(id)) {
-      URL.revokeObjectURL(entry.url);
-      thumbnailUrls.delete(id);
+  for (const [id, node] of nodes) {
+    if (ids.has(id)) continue;
+    node.item.remove();
+    nodes.delete(id);
+  }
+  grid.querySelectorAll('.page--ghost').forEach((el) => el.remove());
+
+  pages.forEach((page, index) => {
+    let node = nodes.get(page.id);
+    if (!node) {
+      node = createNode(page);
+      nodes.set(page.id, node);
     }
+    const i = index + 1;
+    node.num.textContent = String(i);
+    node.open.setAttribute('aria-label', t('openPage', { i }));
+    node.del.setAttribute('aria-label', t('deletePageN', { i }));
+    node.del.title = t('deletePage');
+    node.item.classList.toggle('is-pending', Boolean(page._pending));
+    node.badge.hidden = page.detected !== false;
+    if (page._pending) showOriginal(node, page);
+    else bindThumb(node.img, page);
+    if (grid.children[index] !== node.item) grid.insertBefore(node.item, grid.children[index] || null);
+  });
+
+  for (let i = 0; i < ghosts; i++) {
+    const ghost = document.createElement('li');
+    ghost.className = 'page page--ghost is-pending';
+    ghost.innerHTML = '<span class="page__open"><span class="sheet"></span></span><div class="page__foot"></div>';
+    grid.append(ghost);
   }
 }
+
+// The untouched photo, while its edges are being detected.
+function showOriginal(node, page) {
+  if (node.original) return;
+  node.original = true;
+  const url = URL.createObjectURL(page.blob);
+  node.sheet.style.setProperty('--ar', (page.width / page.height).toFixed(4));
+  node.img.src = url;
+  setTimeout(() => URL.revokeObjectURL(url), 20_000);
+}
+
+// ---------- drag to reorder ----------
+//
+// Mouse: drag right away. Touch: press and hold, so the list can still
+// be scrolled. The dragged item never leaves the DOM; the others are
+// moved around it (re-inserting it would end the browser's gesture).
+
+const HOLD_MS = 260;
+const SLOP = 6;
+const EDGE = 80;
+
+let drag = null; // { item, page, pointerId, x, y, grabX, grabY, startX, startY, active, timer, frame }
+let suppressClick = false;
+
+const gridItems = () => [...$('page-grid').querySelectorAll('.page:not(.page--ghost)')];
+
+function wireDrag(item, handle, page) {
+  handle.addEventListener('contextmenu', (e) => {
+    if (drag) e.preventDefault();
+  });
+  handle.addEventListener('pointerdown', (e) => {
+    if (drag || job || e.button !== 0 || state.getPages().length < 2) return;
+    const rect = item.getBoundingClientRect();
+    drag = {
+      item,
+      page,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      grabX: e.clientX - rect.left,
+      grabY: e.clientY - rect.top,
+      active: false,
+      touch: e.pointerType !== 'mouse',
+    };
+    if (drag.touch) drag.timer = setTimeout(lift, HOLD_MS);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+  });
+}
+
+function lift() {
+  drag.active = true;
+  drag.item.classList.add('is-dragging');
+  $('page-grid').classList.add('is-sorting');
+  if (drag.touch) navigator.vibrate?.(8);
+  drag.frame = requestAnimationFrame(tick);
+}
+
+function onMove(e) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+  if (drag.active) return;
+  if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < SLOP) return;
+  if (drag.touch) release(); // a scroll, not a drag
+  else lift();
+}
+
+// Runs every frame while dragging: edge scrolling, position, order.
+function tick() {
+  if (!drag?.active) return;
+  const { item } = drag;
+  const vh = window.innerHeight;
+  if (drag.y < EDGE) window.scrollBy(0, -(EDGE - drag.y) / 6);
+  else if (drag.y > vh - EDGE) window.scrollBy(0, (drag.y - vh + EDGE) / 6);
+
+  const grid = $('page-grid').getBoundingClientRect();
+  const x = drag.x - drag.grabX - grid.left;
+  const y = drag.y - drag.grabY - grid.top;
+
+  // The slot whose centre is closest to the dragged page's centre.
+  const items = gridItems();
+  const dist = (el) => Math.hypot(el.offsetLeft - x, el.offsetTop - y);
+  let target = item;
+  for (const el of items) if (dist(el) < dist(target)) target = el;
+  if (target !== item) makeWay(items, items.indexOf(item), items.indexOf(target));
+
+  item.style.transform = `translate(${x - item.offsetLeft}px, ${y - item.offsetTop}px) scale(1.04)`;
+  drag.frame = requestAnimationFrame(tick);
+}
+
+function makeWay(items, from, to) {
+  const moved = from < to ? items.slice(from + 1, to + 1) : items.slice(to, from);
+  const before = moved.map((el) => el.getBoundingClientRect());
+  if (from < to) items[from].before(...moved);
+  else items[from].after(...moved);
+  moved.forEach((el, i) => {
+    const now = el.getBoundingClientRect();
+    el.animate(
+      [{ transform: `translate(${before[i].left - now.left}px, ${before[i].top - now.top}px)` }, { transform: 'none' }],
+      { duration: motion(220), easing: EASE }
+    );
+  });
+}
+
+function release() {
+  clearTimeout(drag.timer);
+  cancelAnimationFrame(drag.frame);
+  window.removeEventListener('pointermove', onMove);
+  window.removeEventListener('pointerup', onEnd);
+  window.removeEventListener('pointercancel', onEnd);
+  const ended = drag;
+  drag = null;
+  return ended;
+}
+
+function onEnd(e) {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const { active, item, page } = release();
+  if (!active) return;
+  // The click that follows the drop must not open the page.
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 60);
+
+  const from = item.style.transform;
+  item.style.transform = '';
+  item.classList.remove('is-dragging');
+  $('page-grid').classList.remove('is-sorting');
+  item.animate([{ transform: from, zIndex: 2 }, { transform: 'none', zIndex: 2 }], { duration: motion(200), easing: EASE });
+
+  const to = gridItems().indexOf(item);
+  if (to !== state.getPages().indexOf(page)) {
+    state.movePage(page.id, to);
+    saveOrder();
+  } else {
+    render();
+  }
+}
+
+// ---------- import ----------
 
 function fullImageCorners(width, height) {
   return [
@@ -56,590 +291,118 @@ function fullImageCorners(width, height) {
   ];
 }
 
-// ---------- drag & drop reorder (pointer events, touch-first) ----------
-
-// Handles live on the cards; while dragging, the card follows the
-// finger in BOTH axes. The slot the page should move to is read
-// from the finger's position in grid reading order, and the other
-// cards make way whenever that slot changes (FLIP animation).
-// After every reflow the dragged card's translation is re-anchored
-// ("rebased") to its new layout slot, so the card stays exactly
-// under the finger. On release the final DOM order is written back
-// into the page model once.
-//
-// The move/release listeners sit on the window, not the handle:
-// a reflow re-inserts the dragged card's DOM node, which makes
-// browsers drop the handle's pointer capture. Events keep flowing
-// regardless, so the drag survives every swap.
-
-const DRAG_THRESHOLD = 6; // px of movement before a touch becomes a drag
-const DRAG_SCROLL_AREA = 70; // px band at the viewport edge that auto-scrolls
-const DRAG_SCROLL_STEP = 14; // px per pointermove inside the band
-const DRAG_ROW_TOL = 8; // px: card tops closer than this share a row
-// The .page-grid gap is 20px (12px on phones); read it live so the
-// drag slot math always matches the layout.
-function gridGap(grid) {
-  const gap = parseFloat(getComputedStyle(grid).gap) || 16;
-  return Number.isFinite(gap) && gap > 0 ? gap : 16;
-}
-
-let drag = null;
-// { grid, card, id, fromIndex, curIndex, moved, grabOffsetX, grabOffsetY,
-//   curDx, curDy, pid }
-
-// After a keyboard reorder, re-focus that page's grip handle.
-let focusPageId = null;
-
-// A drag must not double as an "open editor" tap.
-let suppressCardClick = false;
-
-const prefersReducedMotion = () =>
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-// The grid slot the finger is over, as a flat index in reading
-// order. All cards share one column width, so the columns are
-// derived from the grid box itself – card rects shift around while
-// the pages make way and must not be used as anchors. Rows are
-// clustered from the cards' layout offsets instead of assuming one
-// uniform cell height: portrait and landscape cards differ in
-// height, so rows resize when the orientations mix (and offsetTop
-// is unaffected by the transforms the FLIP animation puts on the
-// cards).
-function pageCards(grid) {
-  return Array.from(grid.querySelectorAll('.page-card'));
-}
-
-function desiredIndex(grid, x, y) {
-  const cards = pageCards(grid);
-  const g = grid.getBoundingClientRect();
-  const cell = cards[0].getBoundingClientRect();
-  const gap = gridGap(grid);
-  const cols = Math.max(1, Math.round((g.width + gap) / (cell.width + gap)));
-  const col = Math.floor((x - g.left + gap / 2) / (cell.width + gap));
-
-  // Row bands in grid coordinates (layout offsets, transform-free).
-  // Only page cards count – the add-tile is not a reorder target.
-  const rows = []; // { top, bottom }
-  for (const child of cards) {
-    const top = child.offsetTop - grid.offsetTop;
-    const bottom = top + child.offsetHeight;
-    const last = rows[rows.length - 1];
-    if (last && top - last.top < DRAG_ROW_TOL) {
-      last.bottom = Math.max(last.bottom, bottom);
-    } else {
-      rows.push({ top, bottom });
-    }
-  }
-
-  // The finger's row: the band whose boundaries (mid-gap between
-  // adjacent rows) enclose it, clipped to the existing rows.
-  const yRel = y - g.top;
-  let row = Math.max(0, rows.length - 1);
-  for (let i = 0; i < rows.length; i++) {
-    const upper = i === 0 ? -Infinity : (rows[i - 1].bottom + rows[i].top) / 2;
-    if (yRel < upper) {
-      row = Math.max(0, i - 1);
-      break;
-    }
-    row = i;
-  }
-  return Math.min(
-    cards.length - 1,
-    Math.max(0, row) * cols + Math.min(cols - 1, Math.max(0, col))
-  );
-}
-
-// Move the dragged card to slot `targetIndex` (page-card order only);
-// the cards making way get a FLIP animation. Returns true when the
-// order changed. The add-tile stays last and is never a slot.
-function placeCard(dragSession, targetIndex) {
-  const { grid, card } = dragSession;
-  const children = pageCards(grid);
-  const addTile = grid.querySelector('.add-card');
-  if (targetIndex < 0 || targetIndex >= children.length) return false;
-  const curIndex = children.indexOf(card);
-  if (curIndex === targetIndex) return false;
-
-  const moving = prefersReducedMotion()
-    ? []
-    : children.filter((c) => c !== card);
-  const rects = new Map(moving.map((c) => [c, c.getBoundingClientRect()]));
-  // Reference child: moving forward, the removal of the card shifts
-  // every later index left by one, so aim one slot further. When the
-  // request is the last page slot, insert before the add-tile.
-  grid.insertBefore(
-    card,
-    targetIndex > curIndex
-      ? targetIndex + 1 >= children.length
-        ? addTile
-        : children[targetIndex + 1]
-      : children[targetIndex]
-  );
-  for (const c of moving) {
-    const prev = rects.get(c);
-    const now = c.getBoundingClientRect();
-    const dx = prev.left - now.left;
-    const dy = prev.top - now.top;
-    if (!dx && !dy) continue;
-    c.style.transition = 'none';
-    c.style.transform = `translate(${dx}px, ${dy}px)`;
-    requestAnimationFrame(() => {
-      c.style.transition = 'transform 0.12s ease';
-      c.style.transform = '';
-      c.addEventListener(
-        'transitionend',
-        () => {
-          c.style.transition = '';
-        },
-        { once: true }
-      );
-    });
-  }
-  dragSession.curIndex = targetIndex;
-  return true;
-}
-
-// End a drag session. dropped=true writes the DOM order into state.
-function endDrag(dropped) {
-  if (!drag) return;
-  const { grid, card, id, fromIndex, moved } = drag;
-  card.classList.remove('drag-lift');
-  card.style.transform = '';
-  if (dropped && moved) {
-    suppressCardClick = true;
-    setTimeout(() => {
-      suppressCardClick = false;
-    }, 400);
-    const to = pageCards(grid).indexOf(card);
-    if (to !== fromIndex) {
-      state.movePage(id, to);
-      persistOrder();
-    }
-  }
-  drag = null;
-}
-
-function wireDragHandlers(grid, card, handle, pageId) {
-  const onPointerMove = (e) => {
-    if (!drag || drag.card !== card || drag.pid !== e.pointerId) return;
-    if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < DRAG_THRESHOLD) {
-      return;
-    }
-    drag.moved = true;
-    card.classList.add('drag-lift');
-
-    // Auto-scroll near the viewport edges (re-syncing happens on
-    // the next pointermove via the rebase below).
-    const main = document.getElementById('app-main');
-    const vh = window.innerHeight;
-    if (main) {
-      if (e.clientY < DRAG_SCROLL_AREA) {
-        main.scrollTop = Math.max(0, main.scrollTop - DRAG_SCROLL_STEP);
-      } else if (e.clientY > vh - DRAG_SCROLL_AREA) {
-        main.scrollTop += DRAG_SCROLL_STEP;
-      }
-    }
-
-    // Where the finger wants the card (viewport coords): the finger
-    // minus the offset it grabbed the card with.
-    const desiredLeft = e.clientX - drag.grabOffsetX;
-    const desiredTop = e.clientY - drag.grabOffsetY;
-
-    // Make way: reflow the grid to the slot the finger points at.
-    placeCard(drag, desiredIndex(grid, e.clientX, e.clientY));
-
-    // Anchor the card under the finger. After a slot swap the card
-    // still carries the old translation, so back it out to find
-    // its true layout position and rebase the translation.
-    const r = card.getBoundingClientRect();
-    drag.curDx = desiredLeft - (r.left - drag.curDx);
-    drag.curDy = desiredTop - (r.top - drag.curDy);
-    card.style.transform = `translate(${drag.curDx}px, ${drag.curDy}px)`;
-    e.preventDefault();
-  };
-
-  const onPointerEnd = (e) => {
-    if (!drag || drag.card !== card || drag.pid !== e.pointerId) return;
-    try {
-      handle.releasePointerCapture(e.pointerId);
-    } catch (err) {
-      /* already released */
-    }
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerEnd);
-    window.removeEventListener('pointercancel', onPointerEnd);
-    endDrag(e.type === 'pointerup');
-    // State changes that arrived mid-drag were not rendered (drag
-    // guard in render) – repaint now; page numbers refresh too.
-    // (When the order changed, movePage already notified and this
-    // second render is a cheap no-op via the thumbnail cache.)
-    render(state.getPages());
-  };
-
-  handle.addEventListener('pointerdown', (e) => {
-    if (drag) return; // a drag is already in progress (second pointer)
-    if (e.button !== undefined && e.button !== 0) return;
-    const rect = card.getBoundingClientRect();
-    drag = {
-      grid,
-      card,
-      id: pageId,
-      fromIndex: pageCards(grid).indexOf(card),
-      curIndex: pageCards(grid).indexOf(card),
-      moved: false,
-      startX: e.clientX,
-      startY: e.clientY,
-      grabOffsetX: e.clientX - rect.left,
-      grabOffsetY: e.clientY - rect.top,
-      curDx: 0,
-      curDy: 0,
-      pid: e.pointerId,
-    };
-    try {
-      handle.setPointerCapture(e.pointerId);
-    } catch (err) {
-      /* capture is optional */
-    }
-    e.preventDefault();
-    // The move/release listeners must live on the window: re-inserting
-    // the dragged card during a slot swap (the "make way" step) makes
-    // the browser drop the handle's pointer capture, and with only
-    // handle-bound listeners the gesture would freeze mid-drag.
-    window.addEventListener('pointermove', onPointerMove, { passive: false });
-    window.addEventListener('pointerup', onPointerEnd);
-    window.addEventListener('pointercancel', onPointerEnd);
-  });
-
-  // A tap or the post-drag click must never open the editor.
-  handle.addEventListener('click', (e) => e.stopPropagation());
-
-  // Keyboard reorder: focus the handle, arrow keys move the page.
-  handle.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    e.preventDefault();
-    const pages = state.getPages();
-    const idx = pages.findIndex((p) => p.id === pageId);
-    const to = e.key === 'ArrowUp' ? idx - 1 : idx + 1;
-    if (to < 0 || to >= pages.length) return;
-    state.movePage(pageId, to);
-    persistOrder();
-    focusPageId = pageId;
-  });
-}
-
-// ---------- rendering ----------
-
-function render(pages) {
-  // Skip re-rendering while another view is active
-  // (state changes from the edit view must not
-  // rebuild the hidden grid on every slider move).
-  const view = document.getElementById('view-home');
-  if (view.classList.contains('hidden')) return;
-
-  // Never rebuild the grid under an active pointer drag: the
-  // dragged card would be orphaned mid-gesture. The release
-  // handler repaints once the drag has ended.
-  if (drag) return;
-
-  const grid = document.getElementById('page-grid');
-  const counter = document.getElementById('page-counter');
-
-  // Drop thumbnails of removed pages; keep the rest.
-  pruneThumbnailCache(pages);
-
-  grid.textContent = '';
-  counter.textContent = pageCountText(pages.length);
-  document.getElementById('btn-export').disabled = pages.length === 0;
-  document.getElementById('btn-export-dock').disabled = pages.length === 0;
-  document.getElementById('btn-delete-all').classList.toggle('hidden', pages.length === 0);
-
-  pages.forEach((page, index) => {
-    const card = document.createElement('div');
-    card.className = 'page-card';
-    card.dataset.id = page.id;
-    card.tabIndex = 0;
-    card.setAttribute('role', 'button');
-    // Exact page proportions: the card frame (and thumbnail) adopt
-    // the page's real orientation – portrait pages render tall,
-    // landscape pages wide. The orientation travels with the label.
-    const aspect = pageAspect(page);
-    card.setAttribute(
-      'aria-label',
-      `${ctx.t('openPage', { i: index + 1 })} – ${
-        aspect > 1 ? ctx.t('orientationLandscape') : ctx.t('orientationPortrait')
-      }`
-    );
-
-    const preview = document.createElement('div');
-    preview.className = 'page-card__preview';
-    card.appendChild(preview);
-
-    const num = document.createElement('span');
-    num.className = 'page-num';
-    num.textContent = String(index + 1);
-    preview.appendChild(num);
-
-    // Frame hint when auto-detection failed for this page.
-    if (page.detected === false) {
-      preview.appendChild(makeFrameBadge());
-    }
-
-    const img = document.createElement('img');
-    img.alt = '';
-    img.style.aspectRatio = String(Math.round(aspect * 1000) / 1000);
-    preview.appendChild(img);
-
-    // Hover overlay ("Bearbeiten") like the design mock.
-    const overlay = document.createElement('div');
-    overlay.className = 'page-card__edit-overlay';
-    const chip = document.createElement('span');
-    chip.className = 'page-card__edit-chip';
-    chip.textContent = ctx.t('editPage');
-    overlay.appendChild(chip);
-    preview.appendChild(overlay);
-
-    // Thumbnail: reuse the cached object URL while the page's
-    // pipeline state is unchanged; otherwise regenerate (async)
-    // from the corrected document.
-    const key = pipelineKey(page);
-    const cached = thumbnailUrls.get(page.id);
-    if (cached && cached.key === key) {
-      img.src = cached.url;
-    } else {
-      if (cached) {
-        URL.revokeObjectURL(cached.url);
-        thumbnailUrls.delete(page.id);
-      }
-      getThumbnail(page, HOME_THUMB_MAX_EDGE)
-        .then((blob) => {
-          // Discard a stale result if the page changed in the meantime.
-          if (pipelineKey(page) !== key) return;
-          if (thumbnailUrls.get(page.id)) {
-            URL.revokeObjectURL(thumbnailUrls.get(page.id).url);
-          }
-          const url = URL.createObjectURL(blob);
-          thumbnailUrls.set(page.id, { url, key });
-          img.src = url;
-        })
-        .catch((err) => console.warn('thumbnail failed', err));
-    }
-
-    // Tap (or Enter) opens the page editor in the last used mode.
-    card.addEventListener('click', (e) => {
-      if (suppressCardClick) return;
-      if (e.target instanceof Element && e.target.closest('button')) return;
-      openEditor(page.id);
-    });
-    card.addEventListener('keydown', (e) => {
-      if (e.target !== card) return;
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        openEditor(page.id);
-      }
-    });
-
-    // Tools: reorder (drag handle) and delete.
-    const tools = document.createElement('div');
-    tools.className = 'page-tools';
-
-    const handle = document.createElement('button');
-    handle.type = 'button';
-    handle.className = 'grab-handle';
-    const handleLabel = ctx.t('gripMove', { i: index + 1 });
-    handle.title = handleLabel;
-    handle.setAttribute('aria-label', handleLabel);
-    handle.appendChild(ic('grip', 16));
-    wireDragHandlers(grid, card, handle, page.id);
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'btn-danger';
-    delBtn.title = ctx.t('deletePage');
-    delBtn.setAttribute('aria-label', ctx.t('deletePage'));
-    delBtn.appendChild(ic('trash', 16));
-    delBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      deletePage(ctx, page.id);
-    });
-
-    tools.appendChild(handle);
-    tools.appendChild(delBtn);
-
-    const footer = document.createElement('div');
-    footer.className = 'page-card__footer';
-    const meta = document.createElement('div');
-    meta.className = 'page-card__meta';
-    const label = document.createElement('span');
-    label.className = 'page-card__label';
-    label.textContent = ctx.t('pageLabel', { i: index + 1 });
-    const tag = document.createElement('span');
-    tag.className = 'page-card__tag';
-    tag.textContent = page.filter === 'document' ? ctx.t('pageTagDocument') : ctx.t('pageTagPhoto');
-    meta.append(label, tag);
-    footer.append(meta, tools);
-    card.appendChild(footer);
-
-    grid.appendChild(card);
-  });
-
-  // Quick-add tile at the end of the grid (design mock).
-  const addCard = document.createElement('button');
-  addCard.type = 'button';
-  addCard.className = 'add-card';
-  const addIcon = document.createElement('span');
-  addIcon.className = 'add-card__icon';
-  addIcon.appendChild(ic('plus', 22));
-  const addTitle = document.createElement('span');
-  addTitle.className = 'add-card__title';
-  addTitle.textContent = ctx.t('addPageTitle');
-  const addSub = document.createElement('span');
-  addSub.className = 'add-card__sub';
-  addSub.textContent = ctx.t('addPageSub');
-  addCard.append(addIcon, addTitle, addSub);
-  addCard.addEventListener('click', triggerImport);
-  addCard.addEventListener('dragover', (event) => {
-    event.preventDefault();
-    addCard.classList.add('is-dragover');
-  });
-  addCard.addEventListener('dragleave', () => addCard.classList.remove('is-dragover'));
-  addCard.addEventListener('drop', (event) => {
-    event.preventDefault();
-    addCard.classList.remove('is-dragover');
-    importFiles(Array.from(event.dataTransfer.files).filter((file) => file.type.startsWith('image/')))
-      .catch((err) => {
-        console.error(err);
-        ctx.hideBusy();
-        ctx.toast(ctx.t('errGeneric'));
-      });
-  });
-  grid.appendChild(addCard);
-
-  if (focusPageId) {
-    const handle = grid.querySelector(
-      `.page-card[data-id="${focusPageId}"] .grab-handle`
-    );
-    if (handle) handle.focus();
-    focusPageId = null;
-  }
-}
-
-function makeFrameBadge() {
-  const badge = document.createElement('span');
-  badge.className = 'page-badge';
-  badge.title = ctx.t('cropPending');
-  badge.appendChild(ic('crop', 12));
-  const text = document.createElement('span');
-  text.textContent = ctx.t('cropPending');
-  badge.appendChild(text);
-  return badge;
-}
-
-function openEditor(pageId) {
-  // Same screen, same entry mode as after an import: Frame first.
-  ctx.navigate('editor', { pageId, mode: 'frame' });
-}
-
-// Persist the current order (all pages, in order).
-async function persistOrder() {
+// Detection runs exactly once per photo. A page without clear edges
+// keeps the whole photo and asks for a look at its frame.
+async function detect(page) {
+  let result;
   try {
-    await storage.saveOrder(state.getPages().map((p) => p.id));
+    result = await detectPageCorners(page);
   } catch (err) {
-    console.warn('persist order failed', err);
+    console.error(err);
+    result = { detected: false, fullFrame: false };
+    toast(t('errCvLoad'), 6000);
   }
+  page._pending = false;
+  state.updatePage(page.id, result);
+  await savePage(page);
 }
-
-// ---------- import ----------
 
 async function importFiles(files) {
-  if (!files || !files.length) return;
-  ctx.showBusy(ctx.t('busyDetect'));
-  const newPages = [];
+  files = files.filter((f) => !f.type || f.type.startsWith('image/'));
+  if (!files.length || job) return;
+  const filter = commonLook() || 'document';
+  let unreadable = 0;
+  job = { done: 0, total: files.length, decoded: false };
+  render();
   for (const file of files) {
     try {
       const { blob, width, height } = await importFile(file);
-      const page = {
-        id: newId(),
+      job.decoded = true;
+      const page = state.addPage({
+        id: state.newId(),
         blob,
         width,
         height,
         corners: fullImageCorners(width, height),
         rotation: 0,
-        filter: FILTER_DEFAULT,
+        filter,
         params: { brightness: 0, contrast: 0, sharpen: 0 },
         ocr: null,
-        // null = edge detection pending (neither found nor failed yet).
-        detected: null,
+        detected: null, // null = detection pending
         fullFrame: false,
-      };
-      state.addPage(page);
-      await storage.savePage(page);
-      newPages.push(page);
+        _pending: true,
+      });
+      await savePage(page);
+      await saveOrder();
+      await detect(page);
     } catch (err) {
       console.error(err);
-      ctx.toast(ctx.t('errDecode'));
+      unreadable++;
     }
+    job.done++;
+    job.decoded = false;
+    render();
   }
-  if (!newPages.length) {
-    ctx.hideBusy();
-    return;
-  }
-
-  // Edge detection for every new page, while the fullscreen overlay
-  // stays up: the user only gets back to the app once all pages have
-  // their frame. Detection is deterministic on the photo, so it runs
-  // exactly once per page. A page whose detection fails keeps the full
-  // image as frame and is flagged (detected:false): it gets the
-  // "check frame" badge and the editor shows the persistent hint.
-  let failed = 0;
-  for (let i = 0; i < newPages.length; i++) {
-    const page = newPages[i];
-    ctx.showBusy(ctx.t('detectProgress', { current: i + 1, total: newPages.length }));
-    try {
-      const { corners, detected, fullFrame } = await detectPageCorners(page);
-      state.updatePage(page.id, { corners, detected, fullFrame });
-    } catch (err) {
-      console.error(err);
-      failed++;
-      state.updatePage(page.id, { detected: false, fullFrame: false });
-    }
-    await storage.savePage(page);
-  }
-  ctx.hideBusy();
-  if (failed > 0) ctx.toast(ctx.t('errGeneric'));
-  ctx.navigate('editor', { pageId: newPages[0].id, mode: 'frame' });
+  job = null;
+  render();
+  if (unreadable) toast(t('errDecode'), 6000);
 }
 
-function triggerImport() {
-  ctx.pickFromGallery().then(importFiles).catch((err) => {
-    console.error(err);
-    ctx.toast(ctx.t('errGeneric'));
-  });
+// Pages whose detection was cut off (tab closed during an import).
+export async function resumeDetection() {
+  const open = state.getPages().filter((p) => p.detected === null);
+  if (!open.length) return;
+  for (const page of open) page._pending = true;
+  render();
+  for (const page of open) await detect(page);
 }
 
-// ---------- init ----------
+async function pick() {
+  if (job) return;
+  cvReady().catch(() => {});
+  importFiles(await pickFromGallery());
+}
+
+// ---------- view ----------
 
 export function init(context) {
   ctx = context;
+  $('empty').addEventListener('click', pick);
+  $('btn-add').addEventListener('click', pick);
+  $('btn-export').addEventListener('click', () => ctx.openExport());
+  $('btn-clear').addEventListener('click', deleteAllPages);
+  onSegment($('home-look'), 'look', (look) => setLook(state.getPages(), look));
 
-  document.getElementById('btn-import').addEventListener('click', triggerImport);
-  document.getElementById('btn-import-dock')?.addEventListener('click', triggerImport);
-  document.getElementById('btn-export').addEventListener('click', () => {
-    ctx.navigate('export');
+  // Scrolling must stand still while a page is being dragged.
+  $('page-grid').addEventListener('touchmove', (e) => {
+    if (drag?.active) e.preventDefault();
+  }, { passive: false });
+
+  // Desktop: photos can be dropped anywhere on the overview.
+  const root = document.documentElement;
+  const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  window.addEventListener('dragover', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    root.classList.toggle('is-dropping', isVisible() && !job);
   });
-  document.getElementById('btn-export-dock')?.addEventListener('click', () => {
-    ctx.navigate('export');
+  window.addEventListener('dragleave', (e) => {
+    if (!e.relatedTarget) root.classList.remove('is-dropping');
   });
-  document.getElementById('btn-delete-all').addEventListener('click', async () => {
-    if (!state.getPages().length) return;
-    if (!window.confirm(ctx.t('confirmDeleteAll'))) return;
-    await deleteAllPages(ctx);
+  window.addEventListener('drop', (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    root.classList.remove('is-dropping');
+    if (isVisible()) importFiles([...e.dataTransfer.files]);
   });
 
   state.subscribe(render);
-  render(state.getPages());
 }
 
-// Called by the router when this view becomes visible.
 export function show() {
-  render(state.getPages());
+  render();
+}
+
+export function sheetFor(pageId) {
+  return nodes.get(pageId)?.sheet;
 }

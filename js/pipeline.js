@@ -81,24 +81,18 @@ export function pageAspect(page) {
   return w / h;
 }
 
-// Generic preview frame ratio: every page is framed in one of two
-// DIN A slots – portrait (1:√2) or landscape (√2:1) – picked by its
-// real orientation. Preview rails use it for a uniform look (the
-// page itself is letterboxed inside); the home grid instead uses
-// pageAspect() to show the page in its true proportions.
-export function pageFrameAspect(page) {
-  return pageAspect(page) > 1 ? Math.SQRT2 : Math.SQRT1_2;
-}
-
 // Get the warped image for a page as { blob, width, height } (cached).
 export async function getWarped(page) {
   const cached = state.getWarpedCache(page);
   if (cached) return cached;
+  const key = state.warpedKey(page);
+  const { corners } = page;
   const imageData = await blobToImageData(page.blob);
-  const result = await cv.warpPerspective(imageData, page.corners);
+  const result = await cv.warpPerspective(imageData, corners);
   const blob = await cv.imageDataToBlob(result);
-  state.setWarpedCache(page, blob, result.width, result.height);
-  return state.getWarpedCache(page);
+  const entry = { blob, width: result.width, height: result.height, key };
+  state.setWarpedCache(page, entry);
+  return entry;
 }
 
 // Get the fully processed image (warp -> rotate -> filter) as
@@ -106,15 +100,18 @@ export async function getWarped(page) {
 export async function getProcessed(page) {
   const cached = state.getFilteredCache(page);
   if (cached) return cached;
+  const key = state.processedKey(page);
+  const { rotation, filter, params } = page;
   const warped = await getWarped(page);
   let result = await blobToImageData(warped.blob);
-  if (page.rotation) {
-    result = await cv.rotate(result, page.rotation);
+  if (rotation) {
+    result = await cv.rotate(result, rotation);
   }
-  result = await cv.applyFilter(result, page.filter, page.params);
+  result = await cv.applyFilter(result, filter, params);
   const blob = await cv.imageDataToBlob(result);
-  state.setFilteredCache(page, blob, result.width, result.height);
-  return state.getFilteredCache(page);
+  const entry = { blob, width: result.width, height: result.height, key };
+  state.setFilteredCache(page, entry);
+  return entry;
 }
 
 // Render the processed image into a canvas (for previews / OCR /

@@ -7,8 +7,6 @@
 // * The worker is terminated after an idle period to free memory.
 // * Languages: German + English (deu+eng), self-hosted traineddata.
 
-import { t } from './i18n.js';
-
 const LANG = 'deu+eng';
 const IDLE_TIMEOUT_MS = 120_000;
 
@@ -135,9 +133,4 @@ export async function recognizeImage(imageSource, onProgress) {
   } finally {
     scheduleIdleTerminate();
   }
-}
-
-// Convenience: progress label for the UI.
-export function progressLabel(status, progress) {
-  return `${t('busyOcr')} ${status} (${Math.round(progress * 100)}%)`;
 }

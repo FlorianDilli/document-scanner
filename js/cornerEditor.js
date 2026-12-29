@@ -16,8 +16,9 @@
 //     animates, so the photo can spin smoothly from one quarter
 //     turn to the next.
 
-const HANDLE_RADIUS = 22; // 44 px hit area (touch target)
-const KNOB_RADIUS = 12;   // drawn corner dot (CSS px)
+const HANDLE_RADIUS = 32; // 64 px hit area (touch target)
+const KNOB_RADIUS = 11;   // drawn corner dot (CSS px)
+const ACCENT = '#0f7a49';
 const LOUPE_RADIUS = 70;  // loupe circle radius (CSS px)
 const LOUPE_ZOOM = 3;     // loupe magnification
 const LOUPE_OFFSET = 95;  // loupe offset from the finger (CSS px)
@@ -72,7 +73,6 @@ export class CornerEditor {
     this.rotation = 0;       // target rotation: 0 | 90 | 180 | 270, clockwise
     this.angle = 0;          // angle on screen (degrees, clockwise)
     this.corners = null;     // [{x,y} TL, TR, BR, BL] in original image coords
-    this.guess = false;      // dashed outline while the frame is an unverified auto-detection
     this.dragIndex = -1;
     this.pointerPos = null;  // display coords of the active pointer
     this.loupeOffsetX = 0;   // fixed loupe offset for the current drag
@@ -98,6 +98,19 @@ export class CornerEditor {
     canvas.addEventListener('pointermove', (e) => this.onPointerMove(e));
     canvas.addEventListener('pointerup', (e) => this.onPointerUp(e));
     canvas.addEventListener('pointercancel', (e) => this.onPointerUp(e));
+  }
+
+  // Drop the photo (frees its memory) and blank the canvas.
+  clear() {
+    this.cancelTurn();
+    this.cancelMove();
+    this.dragIndex = -1;
+    if (this.image) this.image.close();
+    this.image = null;
+    this.sprite = null;
+    this.spriteKey = '';
+    this.corners = null;
+    this.draw();
   }
 
   destroy() {
@@ -329,16 +342,6 @@ export class CornerEditor {
     this.draw();
   }
 
-  // Marks the current frame as an unverified guess (failed
-  // auto-detection): the outline switches to dashed until the first
-  // corner drag settles it. The page model commits either way.
-  setGuess(guess) {
-    const next = Boolean(guess);
-    if (next === this.guess) return;
-    this.guess = next;
-    this.draw();
-  }
-
   // Returns the corners in ORIGINAL image coords (the page model space).
   getCorners() {
     if (!this.corners) return null;
@@ -528,28 +531,28 @@ export class CornerEditor {
     }
     ctx.restore();
 
-    // Dim everything outside the quadrilateral (even-odd fill).
+    // Dim the photo outside the quadrilateral (even-odd fill).
     const [tl, tr, br, bl] = this.corners.map(point);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, rect.width, rect.height);
+    [[0, 0], [this.origWidth, 0], [this.origWidth, this.origHeight], [0, this.origHeight]]
+      .map(([x, y]) => this.displayPoint(f, x, y))
+      .forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
     ctx.moveTo(tl.x, tl.y);
     ctx.lineTo(tr.x, tr.y);
     ctx.lineTo(br.x, br.y);
     ctx.lineTo(bl.x, bl.y);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.fillStyle = 'rgba(8, 20, 14, 0.5)';
     ctx.fill('evenodd');
     ctx.restore();
 
-    // Quad outline (dashed while it is an unverified guess).
+    // Quad outline: an accent line on a white one, visible on any desk.
     // Trim to the dot's edge so every line connects cleanly to its
     // corner marker without drawing over the dot.
     ctx.save();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    if (this.guess) ctx.setLineDash([7, 6]);
+    ctx.lineCap = 'butt';
     const pts = [tl, tr, br, bl];
     for (let i = 0; i < 4; i++) {
       const a = pts[i];
@@ -564,6 +567,11 @@ export class CornerEditor {
       ctx.beginPath();
       ctx.moveTo(a.x + ux * trim, a.y + uy * trim);
       ctx.lineTo(b.x - ux * trim, b.y - uy * trim);
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.stroke();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = ACCENT;
       ctx.stroke();
     }
     ctx.restore();
@@ -574,11 +582,10 @@ export class CornerEditor {
       ctx.save();
       ctx.beginPath();
       ctx.arc(d.x, d.y, KNOB_RADIUS, 0, Math.PI * 2);
-      // White handles with a blue rim match the studio's crop overlay.
-      ctx.fillStyle = i === this.dragIndex ? '#2563eb' : '#ffffff';
+      ctx.fillStyle = i === this.dragIndex ? ACCENT : '#ffffff';
       ctx.fill();
       ctx.lineWidth = 3;
-      ctx.strokeStyle = i === this.dragIndex ? '#ffffff' : '#2563eb';
+      ctx.strokeStyle = i === this.dragIndex ? '#ffffff' : ACCENT;
       ctx.stroke();
       ctx.restore();
     });

@@ -3,268 +3,165 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Dokumenten-Scanner</title>
-  <meta name="description" content="Kostenloser, privater Dokumenten-Scanner – alles läuft lokal in deinem Browser.">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f3">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111215">
-  <!-- Restrictive CSP: everything must come from this origin. No CDNs, no telemetry. -->
+  <title>Scanner</title>
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#cbdac4">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#14211a">
+  <!-- Restrictive CSP: everything must come from this origin. -->
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src 'self' blob: data:; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self';">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/logo.svg" type="image/svg+xml" sizes="any">
   <link rel="icon" href="./icons/icon-192.png" type="image/png" sizes="192x192">
-  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-512-maskable.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <!-- Keep status-bar-style "default" on purpose (it even composites
-       the page edge-to-edge behind the status bar on iOS 26):
-       "black-translucent" makes iOS 26 render its Liquid Glass
-       material over the top of the app on EVERY screen (a frosted
-       haze around the status items) – observed live, and why this
-       was reverted. Read at install time: changing this value
-       requires re-adding the home screen web app. -->
+  <!-- Keep "default": "black-translucent" makes iOS 26 render a frosted
+       haze over the top of the app. Read at install time only. -->
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <!-- Must run before the stylesheet paints (see js/viewport.js). -->
   <script src="./js/viewport.js"></script>
+  <link rel="preload" href="./vendor/fonts/SchibstedGrotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./css/app.css">
 </head>
 <body>
-  <header id="app-header">
-    <div class="app-header__inner">
-      <div class="brand">
-        <div class="brand__logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></div>
-        <div class="brand__text">
-          <span class="brand__title" data-i18n="appTitle">Dokumenten-Scanner</span>
-          <span class="brand__subtitle" data-i18n="appSubtitle">Lokal &amp; privat im Browser</span>
+  <!-- ============ Pages ============ -->
+  <main id="view-home" class="view" hidden>
+    <button id="empty" class="empty" type="button" hidden>
+      <span class="empty__sheet">
+        <i></i><i></i><i></i><i></i>
+        <span class="btn btn--primary" data-i18n="pickPhotos"></span>
+        <span class="empty__drop" data-i18n="dropHint"></span>
+      </span>
+    </button>
+
+    <div id="document" hidden>
+      <header class="home-bar">
+        <h1 id="home-title" aria-live="polite"></h1>
+        <div id="home-look" class="seg" role="group" data-i18n-label="lookAll">
+          <button type="button" data-look="document" data-i18n="lookBw"></button>
+          <button type="button" data-look="original" data-i18n="lookPhoto"></button>
         </div>
-      </div>
-      <div class="header-actions">
-        <button id="btn-export" class="btn btn-secondary" type="button">
-          <span class="icon-slot" data-icon="download"></span>
-          <span data-i18n="exportAction">Exportieren</span>
-        </button>
-        <button id="btn-import" class="btn btn-primary" type="button" aria-label="Neuer Scan">
-          <span class="icon-slot" data-icon="plus"></span>
-          <span data-i18n="importAction">Neuer Scan</span>
-        </button>
-      </div>
+        <div class="home-actions">
+          <button id="btn-add" class="btn btn--secondary" type="button">
+            <span data-icon="plus"></span><span data-i18n="addPhotos"></span>
+          </button>
+          <button id="btn-export" class="btn btn--primary" type="button" data-i18n="export"></button>
+        </div>
+      </header>
+      <ol id="page-grid" class="grid"></ol>
+      <footer class="home-foot">
+        <span id="sort-hint" data-i18n="sortHint"></span>
+        <button id="btn-clear" class="btn btn--quiet" type="button" data-i18n="deleteAll"></button>
+      </footer>
     </div>
-  </header>
-
-  <main id="app-main">
-    <!-- ============ HOME: page list ============ -->
-    <section id="view-home" class="view">
-      <div class="section-head">
-        <div class="section-head__left">
-          <h2 data-i18n="yourScans">Meine Scans</h2>
-          <span id="page-counter" class="page-counter">0 Seiten</span>
-        </div>
-        <span class="section-hint" data-i18n="scansHint">Seite anklicken zum Zuschneiden oder Optimieren</span>
-        <button id="btn-delete-all" class="btn btn-delete-all hidden" type="button">
-          <span class="icon-slot" data-icon="trash"></span>
-          <span data-i18n="deleteAll">Alle löschen</span>
-        </button>
-      </div>
-      <div id="page-grid" class="page-grid"></div>
-
-      <!-- Mobile bottom action dock (hidden on desktop) -->
-      <div id="home-footer" class="mobile-dock">
-        <button id="btn-export-dock" class="btn btn-secondary" type="button">
-          <span class="icon-slot" data-icon="download"></span>
-          <span data-i18n="exportAction">Exportieren</span>
-        </button>
-        <button id="btn-import-dock" class="btn btn-primary" type="button" aria-label="Neuer Scan">
-          <span class="icon-slot" data-icon="plus"></span>
-          <span data-i18n="importAction">Neuer Scan</span>
-        </button>
-      </div>
-    </section>
-
-    <!-- ============ PAGE EDITOR: Rahmen + Optik (dark studio) ============ -->
-    <section id="view-editor" class="view hidden">
-      <div class="view-toolbar">
-        <div class="editor-topbar__left">
-          <button id="btn-editor-back" class="studio-btn" type="button">
-            <span class="icon-slot" data-icon="back"></span>
-            <span data-i18n="back">Zurück</span>
-          </button>
-          <span id="editor-page-indicator" class="page-indicator"></span>
-        </div>
-        <div class="mode-switch" role="tablist">
-          <button id="mode-frame" class="mode-btn" role="tab" aria-selected="true" type="button">
-            <span class="icon-slot" data-icon="crop"></span>
-            <span data-i18n="modeFrame">Rahmen</span>
-          </button>
-          <button id="mode-look" class="mode-btn" role="tab" aria-selected="false" type="button">
-            <span class="icon-slot" data-icon="sparkle"></span>
-            <span data-i18n="modeLook">Optik</span>
-          </button>
-        </div>
-        <button id="btn-editor-done" class="studio-btn studio-btn--confirm" type="button">
-          <span class="icon-slot" data-icon="check"></span>
-          <span data-i18n="done">Fertig</span>
-        </button>
-      </div>
-
-      <div class="editor-workspace">
-        <aside id="page-sidebar" class="page-sidebar" aria-label="Seitenauswahl"></aside>
-        <div class="editor-stage-wrap">
-          <div id="frame-pane" class="pane">
-            <div class="editor-stage">
-              <div id="frame-stage" class="crop-stage">
-                <canvas id="crop-canvas"></canvas>
-              </div>
-            </div>
-            <div class="view-toolbar crop-actions">
-              <button id="btn-redetect" class="btn" type="button">
-                <span class="icon-slot" data-icon="wand"></span>
-                <span data-i18n="redetect">Erneut erkennen</span>
-              </button>
-              <span class="tool-divider" aria-hidden="true"></span>
-              <button id="btn-reset-crop" class="btn" type="button">
-                <span class="icon-slot" data-icon="expand"></span>
-                <span data-i18n="resetCrop">Ganzes Bild</span>
-              </button>
-              <span class="tool-divider" aria-hidden="true"></span>
-              <button id="btn-rotate" class="btn" type="button" aria-label="Drehen">
-                <span class="icon-slot" data-icon="rotate"></span>
-                <span data-i18n="rotate">Drehen</span>
-              </button>
-            </div>
-          </div>
-
-          <div id="look-pane" class="pane hidden">
-            <div class="editor-stage">
-              <div id="edit-preview-wrap" class="edit-preview-wrap">
-                <div id="edit-preview-stack" class="edit-preview-stack">
-                  <canvas id="edit-preview"></canvas>
-                  <canvas id="edit-preview-next"></canvas>
-                </div>
-                <div id="zoom-controls" class="zoom-controls">
-                  <button id="btn-zoom-out" class="btn btn-icon" type="button">
-                    <span class="icon-slot" data-icon="zoomOut"></span>
-                  </button>
-                  <button id="btn-zoom-in" class="btn btn-icon" type="button">
-                    <span class="icon-slot" data-icon="zoomIn"></span>
-                  </button>
-                </div>
-              </div>
-            </div>
-            <div id="filter-chips" class="crop-actions filter-actions"></div>
-          </div>
-
-          <!-- Mobile page switcher; the desktop rail is in the workspace above. -->
-          <nav id="page-filmstrip" class="page-filmstrip" aria-label="Seiten"></nav>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ EXPORT ============ -->
-    <section id="view-export" class="view hidden">
-      <div class="export-toolbar">
-        <button id="btn-export-back" class="btn btn-secondary" type="button">
-          <span class="icon-slot" data-icon="back"></span>
-          <span data-i18n="back">Zurück</span>
-        </button>
-        <span class="toolbar-title" data-i18n="exportTitle">Exportieren</span>
-        <span id="export-counter" class="page-counter"></span>
-      </div>
-      <div class="export-layout">
-        <aside class="summary-card">
-          <div class="summary-stack" aria-hidden="true">
-            <div class="summary-sheet summary-sheet--back2"></div>
-            <div class="summary-sheet summary-sheet--back1"></div>
-            <div class="summary-sheet summary-sheet--front">
-              <svg viewBox="0 0 100 130" width="100%" height="100%" fill="none">
-                <rect x="10" y="12" width="46" height="6" rx="2" fill="#d4d4d8"/>
-                <rect x="10" y="26" width="80" height="44" rx="2" stroke="#d4d4d8"/>
-                <rect x="10" y="80" width="80" height="5" rx="1.5" fill="#e4e4e7"/>
-                <rect x="10" y="90" width="66" height="5" rx="1.5" fill="#e4e4e7"/>
-                <rect x="10" y="100" width="74" height="5" rx="1.5" fill="#e4e4e7"/>
-              </svg>
-            </div>
-          </div>
-          <div>
-            <h2 class="summary-card__title" data-i18n="exportReadyTitle">Bereit zum Export</h2>
-            <p class="summary-card__meta" id="export-summary-meta"></p>
-          </div>
-        </aside>
-        <div>
-          <div class="export-options">
-            <div class="option-row">
-              <div class="option-info">
-                <span class="option-label" data-i18n="format">Format</span>
-                <span class="option-desc" data-i18n="formatDesc">Einzelne PDF-Datei oder einzelne Bilder</span>
-              </div>
-              <div class="format-switch" id="opt-format" role="radiogroup" aria-label="Exportformat">
-                <button class="format-btn" type="button" role="radio" aria-checked="true" data-format="pdf">
-                  <span class="icon-slot" data-icon="pdf"></span>
-                  <span data-i18n="formatPdf">PDF</span>
-                </button>
-                <button class="format-btn" type="button" role="radio" aria-checked="false" data-format="images">
-                  <span class="icon-slot" data-icon="image"></span>
-                  <span data-i18n="formatImages">Bilder</span>
-                </button>
-              </div>
-            </div>
-            <div class="option-row">
-              <div class="option-info">
-                <label class="option-label" for="opt-quality" data-i18n="quality">Qualität</label>
-                <span class="option-desc" data-i18n="qualityDesc">Bestimmt Auflösung &amp; Dateigröße</span>
-              </div>
-              <div class="select-wrap">
-                <select id="opt-quality">
-                  <option value="0.7" data-i18n="qualityLow">Niedrig</option>
-                  <option value="0.85" data-i18n="qualityMedium">Mittel</option>
-                  <option value="0.95" selected data-i18n="qualityHigh">Hoch</option>
-                </select>
-              </div>
-            </div>
-            <div class="option-row" id="row-ocr">
-              <div class="option-info">
-                <label class="option-label" for="opt-ocr" data-i18n="ocrToggle">Text erkennen (OCR)</label>
-                <span class="option-desc" data-i18n="ocrDesc">Macht Text im PDF markier- &amp; durchsuchbar</span>
-              </div>
-              <input type="checkbox" id="opt-ocr" checked>
-            </div>
-            <div class="option-row">
-              <div class="option-info">
-                <label class="option-label" for="opt-filename" data-i18n="filename">Dateiname</label>
-              </div>
-              <div class="filename-field">
-                <input type="text" id="opt-filename" value="scan">
-                <span class="filename-suffix" id="opt-filename-suffix" aria-hidden="true">.pdf</span>
-              </div>
-            </div>
-          </div>
-          <div id="export-progress" class="export-progress hidden">
-            <div class="progress-bar"><div id="export-progress-fill"></div></div>
-            <p id="export-progress-text"></p>
-            <button id="btn-export-cancel" class="btn btn-danger" type="button" data-i18n="cancel">Abbrechen</button>
-          </div>
-          <button id="btn-export-start" class="btn btn-success btn-big" type="button"><span class="icon-slot" data-icon="download"></span><span id="export-start-label" data-i18n="startExport">PDF erstellen</span></button>
-        </div>
-      </div>
-    </section>
   </main>
 
-  <!-- Install / update / toast UI -->
-  <div id="install-banner" class="banner hidden">
-    <span data-i18n="installHint">App installieren</span>
-    <div>
-      <button id="btn-install" class="btn btn-primary" type="button" data-i18n="install">Installieren</button>
-      <button id="btn-install-dismiss" class="btn" type="button" data-i18n="dismiss">Nicht jetzt</button>
+  <!-- ============ One page ============ -->
+  <section id="view-page" class="view view--fixed" hidden>
+    <header class="bar">
+      <button id="btn-page-back" class="btn btn--quiet" type="button">
+        <span data-icon="back"></span><span data-i18n="allPages"></span>
+      </button>
+      <span id="page-position" class="bar__title"></span>
+      <button id="btn-page-delete" class="btn btn--quiet btn--icon" type="button" data-i18n-label="deletePage">
+        <span data-icon="trash"></span>
+      </button>
+    </header>
+    <div id="page-stage" class="stage">
+      <div id="page-zoom" class="stage__zoom"><div id="page-sheet" class="sheet"></div></div>
     </div>
-  </div>
-  <div id="update-banner" class="banner hidden">
-    <span data-i18n="updateHint">Neue Version verfügbar</span>
-    <div>
-      <button id="btn-update" class="btn btn-primary" type="button" data-i18n="reload">Neu laden</button>
+    <nav id="filmstrip" class="filmstrip" data-i18n-label="filmstrip"></nav>
+    <div class="tools">
+      <div id="page-look" class="seg" role="group" data-i18n-label="look">
+        <button type="button" data-look="document" data-i18n="lookBw"></button>
+        <button type="button" data-look="original" data-i18n="lookPhoto"></button>
+      </div>
+      <button id="btn-crop" class="btn btn--secondary" type="button">
+        <span data-icon="crop"></span><span data-i18n="crop"></span>
+      </button>
+      <button id="btn-rotate" class="btn btn--secondary" type="button">
+        <span data-icon="rotate"></span><span data-i18n="rotate"></span>
+      </button>
     </div>
-  </div>
-  <div id="toast" class="toast hidden" role="status"></div>
-  <div id="busy-overlay" class="busy-overlay hidden">
-    <div class="spinner"></div>
-    <p id="busy-text"></p>
+  </section>
+
+  <!-- ============ Crop ============ -->
+  <section id="view-crop" class="view view--fixed" hidden>
+    <header class="bar bar--center">
+      <span class="bar__title" data-i18n="cropHint"></span>
+    </header>
+    <div class="stage stage--crop"><canvas id="crop-canvas"></canvas></div>
+    <div class="tools tools--crop">
+      <button id="btn-crop-cancel" class="btn btn--quiet" type="button" data-i18n="cancel"></button>
+      <button id="btn-crop-auto" class="btn btn--secondary" type="button">
+        <span data-icon="auto"></span><span data-i18n="cropAuto"></span>
+      </button>
+      <button id="btn-crop-full" class="btn btn--secondary" type="button">
+        <span data-icon="full"></span><span data-i18n="cropFull"></span>
+      </button>
+      <button id="btn-crop-apply" class="btn btn--primary" type="button" data-i18n="apply"></button>
+    </div>
+  </section>
+
+  <!-- ============ Export ============ -->
+  <dialog id="export-sheet" class="dialog" aria-labelledby="export-title">
+    <header class="dialog__head">
+      <h2 id="export-title"></h2>
+      <button id="btn-export-close" class="btn btn--quiet btn--icon" type="button" data-i18n-label="close">
+        <span data-icon="close"></span>
+      </button>
+    </header>
+
+    <form id="export-setup" class="dialog__body" method="dialog">
+      <div id="opt-format" class="seg seg--wide" role="group" data-i18n-label="format">
+        <button type="button" data-value="pdf" data-i18n="formatPdf"></button>
+        <button type="button" data-value="images" data-i18n="formatImages"></button>
+      </div>
+      <div class="field">
+        <label for="opt-filename" data-i18n="filename"></label>
+        <span class="name-input">
+          <input type="text" id="opt-filename" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+          <span id="opt-filename-suffix" aria-hidden="true">.pdf</span>
+        </span>
+      </div>
+      <div class="field">
+        <span id="quality-label" data-i18n="quality"></span>
+        <div id="opt-quality" class="seg seg--wide" role="group" aria-labelledby="quality-label">
+          <button type="button" data-value="0.7" data-i18n="qualityLow"></button>
+          <button type="button" data-value="0.85" data-i18n="qualityMedium"></button>
+          <button type="button" data-value="0.95" data-i18n="qualityHigh"></button>
+        </div>
+      </div>
+      <label id="row-ocr" class="switch-row">
+        <span><b data-i18n="ocr"></b><small data-i18n="ocrDesc"></small></span>
+        <input type="checkbox" id="opt-ocr" role="switch" checked>
+      </label>
+      <button id="btn-export-start" class="btn btn--primary btn--wide" type="button"></button>
+    </form>
+
+    <div id="export-running" class="dialog__body" hidden>
+      <p id="export-progress-text" role="status"></p>
+      <div class="progress"><div id="export-progress-fill"></div></div>
+      <button id="btn-export-cancel" class="btn btn--secondary btn--wide" type="button" data-i18n="cancel"></button>
+    </div>
+
+    <div id="export-done" class="dialog__body" hidden>
+      <div class="result">
+        <span class="sheet"><img id="result-thumb" alt=""></span>
+        <p><b id="result-name"></b><span id="result-meta"></span></p>
+      </div>
+      <p id="export-error" class="error" role="alert" hidden></p>
+      <button id="btn-share" class="btn btn--primary btn--wide" type="button"></button>
+      <div id="done-next" class="dialog__row">
+        <button id="btn-keep" class="btn btn--secondary" type="button" data-i18n="keepPages"></button>
+        <button id="btn-new" class="btn btn--primary" type="button" data-i18n="newScan"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="update-bar" class="toast toast--action" hidden>
+    <span data-i18n="updateHint"></span>
+    <button id="btn-update" type="button" data-i18n="reload"></button>
   </div>
 
   <!-- Vendor libraries (classic scripts, self-hosted, pinned versions) -->
